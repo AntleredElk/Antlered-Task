@@ -21,12 +21,14 @@ const replicaApp=(()=>{
  const lastDone=new Map()
  function track(items){lastDone.clear();function visit(list){for(const t of list){lastDone.set(t.id,t.done);visit(t.children)}}visit(items)}
  function stampChecks(){
+  const checked=[]
   // Compare with the last local save, including offline changes and nested checkboxes.
   walkItems(todoState.items,t=>{
-   if(t.done&&lastDone.get(t.id)===false)t.completedAt=new Date().toISOString()
+   if(t.done&&lastDone.get(t.id)===false){t.completedAt=new Date().toISOString();checked.push(t.id)}
    if(!t.done)delete t.completedAt
    lastDone.set(t.id,t.done)
   })
+  if(checked.length)completionEffect(checked,todoState.items.every(t=>t.done))
  }
  function save(){
   if(!ready)return
@@ -51,11 +53,23 @@ const replicaApp=(()=>{
   }
   await save()
  }
+ function latestLook(){
+  const key='relay.selection.appearance.v1'
+  let current=JSON.parse(localStorage.getItem(key)||'null'),modified=false
+  for(const vault of [active(),...Object.values(store.v)]){
+   const data=vault?.local?.db
+   if(data&&(!current||(data.theme?.changedAt||0)>(current.theme?.changedAt||0))){
+    current={dark:!!data.dark,theme:data.theme||{}};modified=true
+   }
+  }
+  if(modified)localStorage.setItem(key,JSON.stringify(current))
+  return modified
+ }
  function apply(){
   const v=active()
   initialRelay.notes=v.local.notes;db=v.local.db;todoState=v.local.todoState;track(todoState.items)
   previous=null
-  localStorage.setItem(appearanceKey,JSON.stringify({dark:!!db.dark,theme:db.theme||{}}))
+  latestLook()
   render()
   if(todoOpen)drawTodos()
   el('atlas')?.refreshData?.()
@@ -87,6 +101,7 @@ const replicaApp=(()=>{
     changed=true
    }
    if(refresh)apply()
+   else if(ready&&!occupied()&&latestLook()){readAppearance();paint(db.theme,db.dark)}
    if(changed||!ready||!eq(store.savedList,store.vaults)){store.savedList=copy(store.vaults);await persist()}
    if(ready&&!live.has(id)&&!active().pending){location.replace('/');return}
    for(const [k,v] of Object.entries(store.v)){
@@ -280,8 +295,8 @@ const replicaApp=(()=>{
   if(!active()){location.replace('/');return}
   track(active().local.todoState.items)
   window.initialRelay={...active().local,vaults:store.vaults}
-  if(active().local.db.theme||active().local.db.dark)localStorage.setItem('relay.selection.appearance.v1',JSON.stringify({theme:initialRelay.db.theme,dark:initialRelay.db.dark}))
-  for(const name of ['dialogs','vault','workspace','seed','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
+  latestLook()
+  for(const name of ['dialogs','vault','workspace','seed','scenery','appearance','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
   if(enabled('map')&&!enabled('tasks')&&!enabled('todo')&&!enabled('notes'))await openMap()
   ready=true;document.body.classList.remove('starting');el('gate').remove()
   showIdentity();el('accountBtn').onclick=accountMenu

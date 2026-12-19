@@ -3,13 +3,14 @@ const vaultListKey='relay.selection.vaults.v1'
 function vaultRecords(){return window.initialRelay?.vaults||JSON.parse(localStorage.getItem(vaultListKey)||'[]')}
 function knownVaults(){return [workVault,...vaultRecords().filter(v=>!v.deleted)]}
 const appearanceKey='relay.selection.appearance.v1'
-function shareAppearance(){
+function shareAppearance(stamp=true){
+ if(stamp)db.theme={...db.theme,changedAt:Date.now()}
  localStorage.setItem(appearanceKey,JSON.stringify({dark:!!db.dark,theme:db.theme||{}}))
 }
 function readAppearance(){
  const shared=JSON.parse(localStorage.getItem(appearanceKey)||'null')
  if(shared){db.dark=shared.dark;db.theme=shared.theme}
- else shareAppearance()
+ else shareAppearance(false)
 }
 window.addEventListener('storage',e=>{
  if(e.key===appearanceKey&&e.newValue){readAppearance();render()}
@@ -31,10 +32,10 @@ const palettes=[
 ]
 const tone=dark=>dark?'night':'day'
 const defaultPaint=dark=>({accent:palettes[0][dark?3:1],bg:palettes[0][dark?4:2],paper:dark?'#182230':'#ffffff'})
-function paint(theme,dark){
+function paint(theme,dark,override=db.sceneOverride){
  const target=document.body
  target.classList.toggle('dark',dark)
- const colors={...defaultPaint(dark),...theme?.[tone(dark)]}
+ const scene=sceneFor(theme,override),colors=resolvePalette(theme,dark,scene)
  const lum=hex=>[.2126,.7152,.0722].reduce((n,c,i)=>{
   const v=parseInt(hex.slice(1+i*2,3+i*2),16)/255
   return n+c*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
@@ -51,6 +52,7 @@ function paint(theme,dark){
  style.setProperty('--pale','color-mix(in srgb,var(--accent) 11%,var(--paper))')
  style.setProperty('--line','color-mix(in srgb,var(--ink) 14%,var(--paper))')
  style.setProperty('--hover','color-mix(in srgb,var(--accent) 6%,var(--paper))')
+ applyLook(theme,dark,colors,scene,on)
  return [paper,bg].every(c=>contrast(c,dark?'#edf3f8':'#172436')>=5&&contrast(accent,c)>=3)
 }
 function vaultHeader(){
@@ -63,45 +65,6 @@ function vaultHeader(){
  ;[...nav.children].forEach((b,j)=>b.hidden=!enabled(['tasks','tasks','notes','todo'][j]))
  if(enabled('map'))nav.insertAdjacentHTML('beforeend','<button id="mapTab" onclick="openMap()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="10" r="3"/><circle cx="8" cy="19" r="3"/><path d="M9 7l6 2M7 9l1 7m3 1 5-5"/></svg>Map</button>')
  window.vaultMapTab?.()
-}
-function customize(){
- const theme=structuredClone(db.theme||{})
- let night=!!db.dark,applied=false
- show('Appearance','<div id="paintBox"><div class="formats"><button id="dayMode">Light</button><button id="nightMode">Dark</button></div><p class="mut">Color palettes · All vaults</p><div id="palettes"></div><div id="inks"></div><div id="previewPaint"><span>Live preview</span><b>Next step</b></div><small id="paintIssue" role="status"></small><div class="row"><button class="plain" id="resetPaint">Reset</button><div class="grow"></div><button id="cancelPaint">Cancel</button><button id="applyPaint" class="primary">Apply</button></div></div>')
- const dialog=$('dlg')
- dialog.addEventListener('close',()=>{if(!applied)paint(db.theme,db.dark)},{once:true})
- function preview(){
-  const good=paint(theme,night)
-  if(!good)paint({},night)
-  $('applyPaint').disabled=!good
-  $('paintIssue').textContent=good?'Shared across all vaults in this browser.':'Try a stronger contrast between the accent and surfaces.'
-  for(const b of $('palettes').children)b.setAttribute('aria-pressed',String(b.dataset.color===(theme[tone(night)]||defaultPaint(night)).accent))
- }
- function draw(){
-  const key=tone(night),c=theme[key]??=defaultPaint(night)
-  $('dayMode').setAttribute('aria-pressed',String(!night));$('nightMode').setAttribute('aria-pressed',String(night))
-  $('palettes').replaceChildren()
-  for(const p of palettes){
-   const b=document.createElement('button')
-   b.title=p[0];b.setAttribute('aria-label',p[0]);b.dataset.color=p[night?3:1];b.style.background=b.dataset.color
-   b.onclick=()=>{theme[key]={...defaultPaint(night),accent:b.dataset.color,bg:p[night?4:2]};draw()}
-   $('palettes').append(b)
-  }
-  $('inks').replaceChildren()
-  for(const [k,label] of [['accent','Accent'],['bg','Background'],['paper','Surfaces']]){
-   const l=document.createElement('label'),input=document.createElement('input'),code=document.createElement('small')
-   input.type='color';input.value=c[k];l.append(input,label,code);code.textContent=input.value
-   input.oninput=()=>{code.textContent=c[k]=input.value;preview()}
-   $('inks').append(l)
-  }
-  preview()
- }
- $('dayMode').onclick=()=>{night=false;draw()}
- $('nightMode').onclick=()=>{night=true;draw()}
- $('cancelPaint').onclick=closeDlg
- $('resetPaint').onclick=()=>{delete theme[tone(night)];draw()}
- $('applyPaint').onclick=()=>{applied=true;db.dark=night;db.theme=theme;shareAppearance();closeDlg();save('Appearance saved')}
- draw()
 }
 async function switchVault(id){
  if(id===vault.id)return closeDlg()

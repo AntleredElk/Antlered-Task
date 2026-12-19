@@ -5,7 +5,7 @@ jar=${ANDROID_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes"
-"$b/aapt" package -f ${SIDE_BY_SIDE:+--rename-manifest-package ca.relay.personal.beta3} -M android/AndroidManifest.xml -S android/res -A ../dist -I "$jar" -F "$tmp/app.apk"
+"$b/aapt" package -f ${SIDE_BY_SIDE:+--rename-manifest-package ca.relay.personal.beta4} -M android/AndroidManifest.xml -S android/res -A ../dist -I "$jar" -F "$tmp/app.apk"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$b/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java
 "$b/d8" --lib "$jar" --min-api 28 --output "$tmp" "$tmp"/classes/ca/relay/personal/*.class
 (cd "$tmp";"$b/aapt" add app.apk classes.dex)

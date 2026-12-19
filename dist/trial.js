@@ -254,6 +254,7 @@ function renderArchive(){
  for(const b of document.querySelectorAll('main .title button'))b.hidden=isTodo||(archive&&b.getAttribute('onclick')==='edit()')
  $('q').placeholder=isTodo?'Search completed to-dos…':'Search tasks, parts, history…'
  $('q').setAttribute('aria-label',isTodo?'Search completed to-dos':'Search tasks')
+ $('box').classList.toggle('doneArchive',!!isTodo)
  if(!isTodo)return
  const query=$('q').value.trim().toLowerCase(),container=$('box')
  container.replaceChildren()
@@ -283,6 +284,7 @@ function renderArchive(){
  display(todoState.items)
  rows.sort((a,b)=>byTime(a.at,b.at,completionOrder)).forEach(r=>container.append(r.row))
  $('count').textContent=count
- if(!count){const empty=document.createElement('p');empty.style.cssText='text-align:center;padding:30px;color:var(--mut)';empty.textContent=query?'No matching to-dos':'No completed to-dos yet';container.append(empty)}
+ sort.hidden=count<2
+ if(!count){const empty=document.createElement('p');empty.style.cssText='text-align:center;margin:0;padding:12px;color:var(--mut)';empty.textContent=query?'No matching to-dos':'No completed to-dos yet';container.append(empty)}
 }
 renderArchive()

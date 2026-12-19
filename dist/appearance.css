@@ -1,0 +1,55 @@
+#shore{display:block;position:relative;overflow:hidden;border:none;padding:0;width:100%;height:64px;flex:none;border-radius:0}
+#shore.wide{height:clamp(100px,19dvh,210px)}
+#shore canvas,#sampleAT{display:block;width:100%;height:100%;image-rendering:pixelated}
+#sampleAT{border-radius:9px;margin-top:14px;height:auto}
+#shore:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+#paintBox [hidden],#shore[hidden],#doneToggle[hidden],#finished[hidden],#finished:empty{display:none!important}
+#paintBox>section{margin:14px 0}
+#paintBox .formats button{padding:7px 4px;min-width:0;flex:1;font-size:13px}
+#paintBox>.row{position:sticky;bottom:-1px;background:var(--paper);padding-block:9px;gap:5px}
+#paintBox>.row button{padding:8px;font-size:13px}
+#paintBox .atOptions label{display:flex;flex-direction:row;justify-content:space-between;align-items:center;margin:0;gap:8px;padding:10px 0;font-size:14px;color:var(--ink)}
+.atOptions select{width:50%;margin:0;padding:7px}
+.atOptions input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+#looks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#looks button{font-size:13px;padding:11px 3px;font-weight:650}
+#looks button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+#looks [data-look=classic]{background:#f6f8fa;color:#00786b}
+#looks [data-look=trail]{background:#f6f2e6;color:#206348}
+#looks [data-look=sticker]{background:#eee5ff;color:#502780;box-shadow:1px 2px #372942;border:1.5px solid #372942}
+#looks [data-look=hours]{background:#101d37;color:#60f4ca}
+#paintBox #palettes{margin:9px 3px;gap:4px;flex-wrap:wrap}
+#paintBox #inks{margin:12px 0}
+#paintIssue:empty{display:none}
+#finished{height:fit-content;flex:none;max-height:none;overflow:visible}
+#doneToggle[aria-expanded=false]{margin-bottom:0}
+#listWrap{height:auto;min-height:0}
+@media(max-width:760px){
+ body:has(>#todos:not([hidden])),body:has(>#notes:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+ body>header{flex:none}
+ body>#todos,body>#notes{min-height:0;flex:1;height:auto}
+ #looks button{font-size:12px}
+ #paintBox #palettes button{width:26px;height:26px}
+}
+[data-style=trail] header{border-bottom:1px solid color-mix(in srgb,var(--accent) 32%,var(--paper))}
+[data-style=trail] h1{font-family:Georgia,serif;letter-spacing:-.6px;color:var(--accent)}
+[data-style=trail] h1:after,#looks [data-look=trail]:after{content:"";display:inline-block;width:1.4em;height:.76em;background:currentColor;margin-left:.35em;clip-path:polygon(0 100%,35% 12%,52% 50%,72% 0,100% 100%,70% 40%,58% 70%,72% 100%,35% 48%,15% 100%)}
+[data-style=trail] .tile{border-radius:50%}
+[data-style=trail] .box,[data-style=trail] .tList{box-shadow:0 3px 0 var(--pale)}
+[data-style=sticker] :is(.box,.tList,.primary,#todos .entry,.tile){border:1.5px solid var(--ink);box-shadow:2px 3px var(--ink)}
+[data-style=sticker] .primary:active{transform:translate(2px,2px);box-shadow:none}
+[data-style=sticker] .pill{outline:1px solid currentColor;font-weight:650}
+[data-style=sticker] h1{background:linear-gradient(176deg,transparent 60%,#ffbf697a 60% 89%,transparent 90%);letter-spacing:-.9px;font-weight:850}
+[data-style=sticker] .count{background:#ffdbea;color:#512963;border:1px solid;transform:rotate(4deg)}
+[data-style=sticker] tbody tr:nth-child(3n+1) .tile{background:#cef6ea;color:#15423f}
+[data-style=sticker] tbody tr:nth-child(3n+2) .tile{background:#ffdfeb;color:#632c59}
+[data-style=hours] h1,[data-style=hours] th{font-family:ui-monospace,monospace;letter-spacing:-.04em}
+[data-style=hours] h1:after,#looks [data-look=hours]:after{content:"";display:inline-block;width:.16em;height:.16em;margin:0 .45em .22em .6em;background:#31bddd;box-shadow:.16em 0 currentColor,-.16em 0 currentColor,0 .16em currentColor,0 -.16em currentColor,.41em -.28em #31bddd;color:var(--accent)}
+[data-style=hours] :is(.primary,.box,.tList,.tile){border-radius:4px}
+[data-style=hours] :is(.box,.tList,header){box-shadow:0 1px 0 #34d5ff73,0 5px 22px #168ddb10}
+[data-style=hours] .primary{box-shadow:0 2px 0 #1c9bb8}
+[data-style=hours].dark th{color:#8cdff7}
+#box.doneArchive{height:fit-content;flex:0 1 auto;min-height:0}
+#box.doneArchive .archiveItem .plain{overflow-wrap:anywhere;white-space:normal}
+#box.doneArchive [hidden]{display:none!important}
+.tLine input:is(:checked,:indeterminate):after{border-color:var(--onAccent)}

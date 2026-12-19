@@ -47,7 +47,7 @@ function tButton(title,content,click,extra=''){
 }
 function branch(t,list){
  const wrap=document.createElement('div'),row=document.createElement('div'),children=document.createElement('div')
- wrap.className='branch';children.className='tChildren';row.className='tLine'+(t.done?' checked':'')
+ row.dataset.item=t.id;wrap.className='branch';children.className='tChildren';row.className='tLine'+(t.done?' checked':'')
  wrap.append(row)
  const has=t.children.length>0,entry=adding===t.id
  const arrow=tButton(t.closed?'Expand sub-items':'Collapse sub-items',chevron,()=>{
@@ -109,6 +109,7 @@ function drawTodos(){
  $('unfinished').replaceChildren(...open.map(t=>branch(t,items)))
  let toggle=$('doneToggle');toggle.hidden=!done.length
  toggle.innerHTML=chevron+' Completed ('+done.length+')';toggle.setAttribute('aria-expanded',String(todoState.expanded))
+ $('finished').hidden=!done.length||!todoState.expanded
  $('finished').replaceChildren(...(todoState.expanded?done.map(t=>branch(t,items)):[]))
  if(adding)todoRoot.querySelector('.tChildren form input')?.focus()
 }

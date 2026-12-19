@@ -1,42 +1,42 @@
-# Antlered Task • Beta 3
+# Antlered Task • Beta 4
 
-## Existing installation on MyApps
+## Upgrade on MyApps
 
-Sync each device and resolve any conflicts first. Keep the Beta 2 installation intact for rollback. Extract this release into its own **Antlered-Task-Beta-3** directory beside **Relay**. The following commands assume the previous install lives at ~/Relay with the original bind mounts. Run them from a shell that can preserve file ownership. If you customized the mounts, use the actual mount paths instead.
-
-```sh
-cd ~/Relay
-docker compose ps
-docker compose stop relay
-```
-
-With the old service stopped, copy the data into a clean release directory. The check below stops if either destination exists.
+Sync all devices and resolve conflicts first. Close old tabs and clients. Back up your data and notes. Upload the intact ZIP to your home folder. Keep the previous installation for rollback. The commands below assume Beta 3 uses the standard data and notes folders in ~/Antlered-Task, with the standard Compose file and optional Nginx proxy. For custom mounts or the direct TLS overlay, adapt the paths and Compose options before running.
 
 ```sh
 (
   set -eu
-  cd ~/Antlered-Task-Beta-3
-  test ! -e data && test ! -e notes || { echo "Use a fresh release directory"; exit 1; }
-  cp -a ~/Relay/data ~/Relay/notes .
-  if [ -f ~/Relay/.env ]; then cp -p ~/Relay/.env .env; fi
-  if [ -d ~/Relay/tls ]; then cp -a ~/Relay/tls .; fi
+  cd ~
+  test ! -e Antlered-Task-Beta-4
+  unzip -q Antlered-Task-Beta-4.zip
+  cd Antlered-Task-Beta-4
+  sha256sum --quiet -c SHA256SUMS
+  old="$HOME/Antlered-Task"
+  test -s "$old/data/accounts.sqlite"
+  test -d "$old/notes"
+  test ! -e data && test ! -e notes || exit 1
+  if [ -f "$old/.env" ]; then cp -p "$old/.env" .env; fi
+  docker compose build
+  (cd "$old" && docker compose stop relay)
+  cp -a "$old/data" "$old/notes" .
+  docker compose up -d --wait
+  docker compose ps
+  curl -fsS http://127.0.0.1:8787/health
+  curl -fsS http://127.0.0.1:8787/ | grep -o 'content="beta4"'
 )
 ```
 
-**For direct LAN access only**, remove the old address overrides from the new copy of .env. Keep the original non-root UID and GID that own the data. Remove any custom host IP from the shell environment too. For an existing HTTPS installation skip this block, keep the same URL and follow the proxy or TLS section below.
+Keep your existing URL and Nginx settings. With a configured HTTPS origin the local curl checks may require your public hostname through the proxy. Verify your existing account, vaults and notes before making changes. If prompted to create an owner, stop and check the data mount. If the old interface appears, close all tabs and app windows for that address and reopen after the cache updates. Avoid clearing site data while anything is unsynced.
 
-```sh
-cd ~/Antlered-Task-Beta-3
-if [ -f .env ]; then sed -i -E '/^(RELAY_LISTEN|RELAY_ORIGIN)=/d' .env; fi
-unset RELAY_LISTEN RELAY_ORIGIN
-docker compose up -d --build
-docker compose ps
-curl http://127.0.0.1:8787/health
-```
+For rollback, preserve new work, stop Beta 4 with `docker compose down` from its folder, then run `cd ~/Antlered-Task && docker compose start relay`. The original folders contain the pre-upgrade snapshot. Use a fresh browser profile to avoid replaying newer local changes.
 
-Open http://10.0.0.248:8787 or the new host's private IPv4 address on port 8787. Use the existing login. **If you see a setup prompt after upgrading, stop and verify data/ before proceeding.** Close all old tabs and reopen to activate the new offline cache. Check vaults, notes and history before editing. Use one version at a time.
+## New in Beta 4
 
-To roll back, sync and preserve any new work, then stop Beta 3 from its folder with `docker compose down`. In ~/Relay run `docker compose start relay`. The original data is a snapshot from before the upgrade. Changes made only in Beta 3 will not be in it. Use a fresh browser profile for rollback to avoid stale cached files or local edits.
+- Open Settings → Appearance. Classic keeps the seven palettes and custom colors. Trailhead, Sticker Club and After Hours each have their own colors. Preview or cancel changes before applying. The header elk and favicon follow the accent.
+- Landscape starts off. Select Compact or Full, then tap the lake to resize. Season and time use the local clock unless selected manually. Choose Inherit to share the size across vaults. A vault can also have its own size or hide the landscape.
+- Motion starts off. Optional elk activity and completion effects respect reduced motion.
+- Completed to-dos fit the visible rows and disappear when empty. The archive keeps a short empty message.
 
 ## Fresh installation on a trusted LAN
 
@@ -54,7 +54,7 @@ Open http://HOST-IP:8787 on your LAN. Use the one-time code, a username and a pa
 
 **HTTP is unencrypted.** Use only on an isolated trusted LAN. The default publishes 8787 on all IPv4 interfaces. Limit access with your Proxmox or upstream firewall and never port-forward it to the internet. The server accepts loopback and private IPv4 host headers on 8787 and checks the request origin. For camera pairing, reliable offline browser restarts and the packaged clients, use trusted HTTPS. You can always type a pairing code. On HTTP use one tab at a time and sync before closing.
 
-## What's new
+## Existing features
 
 - Strike 11B Cut branding, browser tab icon and client icons. Internal Relay identifiers remain for compatibility.
 - Open the initials in the header for Profile, Devices or Sign out. Owners can edit display name, username and password. Credential changes require the current password and revoke other sessions. Sync other devices first. Paired clients can sign out and sign back in with owner credentials. Signing out clears this browser or app's offline copy after checking for unsynced work.
@@ -104,8 +104,8 @@ Use a certificate your devices already trust. The APK will reject untrusted cert
 In Settings → Devices on the owner browser, choose Pair new device. Open the permanent address on each new device and choose Pair device. Scan the QR from that screen or type its code. Submit Pair. Codes expire in five minutes, work once, and a new one invalidates the last. Each paired device receives every vault and full workspace editing access. Only a password login can manage devices. Revocation blocks the next server request. It cannot erase an offline copy. Use a device lock and disk encryption. The Remember option keeps a 180-day session, otherwise one day. Paired devices have 180-day sessions.
 
 - **Windows x64** — Run clients/Antlered-Task-Windows.exe. Enter the HTTPS origin once. Hold Shift when launching to change it. This unsigned portable launcher uses Edge app mode, or your default browser as fallback. Windows may flag the unsigned file. Build from the included source if preferred.
-- **Arch Linux** — Run `sudo pacman -U ./clients/relay-desktop-1.0.0beta3-1-any.pkg.tar.zst`. Launch Antlered Task from the menu. The unsigned package requires Chromium and Zenity. Use `relay --setup` to change the address.
-- **Android** — Install clients/Antlered-Task-Android.apk on Android 9 or later with current Android System WebView. Enter the HTTPS origin, then pair. Use Android Back to change server on next launch. The app bundles the interface and saves its data in the WebView's IndexedDB. Exports use the Android file picker with a 24 MB per-file limit. Choose individual Markdown files for import on mobile. This APK uses a temporary beta signing key and a separate ca.relay.personal.beta3 package. Keep Beta 2 installed until you have verified sync, then pair the new app. A differently signed replacement requires uninstalling it first, which clears local data. Sync before uninstalling. For long-term updates build with your own stable keystore.
+- **Arch Linux** — Run `sudo pacman -U ./clients/relay-desktop-1.0.0beta4-1-any.pkg.tar.zst`. Launch Antlered Task from the menu. The unsigned package requires Chromium and Zenity. Use `relay --setup` to change the address.
+- **Android** — Install clients/Antlered-Task-Android.apk on Android 9 or later with current Android System WebView. Enter the HTTPS origin, then pair. Use Android Back to change server on next launch. The app bundles the interface and saves its data in the WebView's IndexedDB. Exports use the Android file picker with a 24 MB per-file limit. Choose individual Markdown files for import on mobile. This APK uses a temporary beta signing key and a separate ca.relay.personal.beta4 package. Sync Beta 3 first. Keep it installed until you have paired Beta 4 and verified your data. A differently signed replacement requires uninstalling it first, which clears local data. Sync before uninstalling. For long-term updates build with your own stable keystore.
 
 ## 4. Check offline use before travel
 
@@ -125,7 +125,7 @@ Hermes remains disabled by default. Enable only required Work vault permissions 
 
 ## Build and verification
 
-The clients folder includes build scripts. Run them from that directory. Windows uses Zig 0.13. Arch uses GNU tar and zstd. Android requires JDK 21, Android SDK platform 35, build-tools 35.0.0, ANDROID_HOME and your own signing key. Use SIDE_BY_SIDE=1 for the distributed Beta 3 application ID. The default source configuration retains the Beta 2 package ID for owners of the old signing key. Set RELAY_KEY to the keystore path and RELAY_PASS to its password in your local environment. Keep the keystore and password private and backed up. Rebuild the APK after UI changes. Change the cache version in dist/sw.js when updating the desktop shell.
+The clients folder includes build scripts. Run them from that directory. Windows uses Zig 0.13. Arch uses GNU tar and zstd. Android requires JDK 21, Android SDK platform 35, build-tools 35.0.0, ANDROID_HOME and your own signing key. Use SIDE_BY_SIDE=1 for the distributed Beta 4 application ID. The default source configuration retains the Beta 2 package ID for owners of the old signing key. Set RELAY_KEY to the keystore path and RELAY_PASS to its password in your local environment. Keep the keystore and password private and backed up. Rebuild the APK after UI changes. Change the cache version in dist/sw.js when updating the desktop shell.
 
 Run `python -m pip install qrcode==8.2 httpx` then `python test_server.py && python test_beta3.py` on an isolated machine with port 8787 free. For the simulated client test use Node 24 with happy-dom 21.0.4 and fake-indexeddb 6.2.9 installed, then run `node test_client.mjs`. This release was built and exercised with local tests. Docker deployment, camera pairing and installation on actual Windows, Arch and Android devices still need field testing.
 

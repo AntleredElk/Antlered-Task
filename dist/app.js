@@ -199,14 +199,14 @@ if(t.rf!==changes.rf){
  t.confirmed=restored?former.confirmed:''
  if(db.rfUndo)delete db.rfUndo[t.id]
 }
-if(closed(changes)&&!closed(t))t.closedAt=now
+if(closed(changes)&&!closed(t)){t.closedAt=now;elkLift()}
 if(!closed(changes))delete t.closedAt
 Object.assign(t,changes);afterTask(t,origin);before(snapshot);closeDlg();if(notesOpen){updateNoteTools();bindReader()}if(!id){archive=closed(t);filter={};$('q').value=''}save(!id?'Task created':log?'Update logged':'Edit saved · Activity date unchanged')
 }
 $('update').onclick=()=>commit(true);if(id)$('correct').onclick=()=>commit(false)
 }
 function menu(id){let t=task(id);show(t.requester,'<div class=menu>'+['Open task',closed(t)?'':'Duplicate task',t.urgent?'Clear urgency':'Mark urgent',t.samples?'Clear samples':'Mark samples outstanding',closed(t)?'Reopen task':'Complete task'].map((s,j)=>!s?'':'<button onclick="act(\''+id+'\','+j+')">'+s+'</button>').join('')+'</div>')}
-async function act(id,j){if(j<2)return edit(id,j==1);let t=task(id),snapshot=checkpoint();if(j==4&&!closed(t)&&!await finishSteps(t,{...t,status:'Completed'},false))return;before(snapshot);if(j==2)t.urgent=!t.urgent;if(j==3)t.samples=!t.samples;if(j==4){t.history.push(snap(t));t.updated=date();t.status=closed(t)?'To do':'Completed';if(closed(t))t.closedAt=t.updated;else delete t.closedAt}closeDlg();save('Task saved')}
+async function act(id,j){if(j<2)return edit(id,j==1);let t=task(id),snapshot=checkpoint();if(j==4&&!closed(t)&&!await finishSteps(t,{...t,status:'Completed'},false))return;before(snapshot);if(j==2)t.urgent=!t.urgent;if(j==3)t.samples=!t.samples;if(j==4){t.history.push(snap(t));t.updated=date();t.status=closed(t)?'To do':'Completed';if(closed(t)){t.closedAt=t.updated;elkLift()}else delete t.closedAt}closeDlg();save('Task saved')}
 async function rfPanel(id){
  const t=task(id)
  if(!t||t.rf==='None')return
