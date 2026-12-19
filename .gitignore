@@ -6,3 +6,13 @@ tls/
 *.p12
 *.jks
 __pycache__/
+
+node_modules/
+*.sqlite*
+*.pem
+*.key
+*.keystore
+.relay*
+owner-setup.txt
+.env.*
+!.env.example

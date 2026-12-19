@@ -183,7 +183,7 @@ $('md').hidden=v;$('reader').hidden=!v;$('previewNote').textContent=v?'Write':'P
 if(v){try{renderMarkdown($('md').value)}catch{$('reader').textContent=$('md').value}$('reader').scrollTop=0}
 $('noteInfo').textContent=editing?'Ctrl / ⌘ + S to save · Markdown':(demo?'Demo · Changes last until reload · ':disk?'Server folder · ':'Browser copy · ')+current.path
 }
-function renderMarkdown(text){
+function renderMarkdown(text,target=$('reader')){
 let template=document.createElement('template')
 template.innerHTML=marked.parse(text.replace(/\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g,(_,target,label)=>'['+(label||target)+'](wiki:'+encodeURIComponent(target)+')'))
 let allowed=new Set('P H1 H2 H3 H4 H5 H6 STRONG EM DEL BLOCKQUOTE UL OL LI TABLE THEAD TBODY TR TH TD PRE CODE HR BR A INPUT IMG'.split(' '))
@@ -195,10 +195,10 @@ let a=document.createElement(n.tagName)
 if(n.tagName==='INPUT'){a.type='checkbox';a.checked=n.hasAttribute('checked');a.disabled=true}
 if(n.tagName==='A'){let href=n.getAttribute('href')||''
 if(/^https?:\/\//i.test(href)){a.href=href;a.target='_blank';a.rel='noopener noreferrer'}
-else{a.href='#';a.onclick=e=>{e.preventDefault();followNote(href)}}}
+else if(target===$('reader')){a.href='#';a.onclick=e=>{e.preventDefault();followNote(href)}}}
 for(let child of n.childNodes)a.append(clean(child));return a
 }
-$('reader').replaceChildren(...Array.from(template.content.childNodes,clean));bindReader()
+target.replaceChildren(...Array.from(template.content.childNodes,clean));if(target===$('reader'))bindReader()
 }
 function followNote(ref){
 let path;try{path=decodeURIComponent(ref.replace(/^wiki:/,'')).split('#')[0]}catch{return}

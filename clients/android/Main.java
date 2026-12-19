@@ -38,8 +38,8 @@ public class Main extends Activity {
    public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
     Uri u=req.getUrl();if(!trusted(u)||!"GET".equals(req.getMethod()))return null;
     String path=u.getPath();if(path.equals("/"))path="/index.html";
-    if(!path.matches("/[a-zA-Z0-9_-]+\\.(js|css|html|svg)"))return null;
-    try{return new WebResourceResponse(path.endsWith(".svg")?"image/svg+xml":path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html","UTF-8",getAssets().open(path.substring(1)));}catch(Exception e){return null;}
+    if(!path.matches("/[a-zA-Z0-9_-]+\\.(js|css|html|svg|png)"))return null;
+    try{return new WebResourceResponse(path.endsWith(".png")?"image/png":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html","UTF-8",getAssets().open(path.substring(1)));}catch(Exception e){return null;}
    }
   });
   browser.setWebChromeClient(new WebChromeClient(){

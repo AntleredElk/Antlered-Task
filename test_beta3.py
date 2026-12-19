@@ -49,7 +49,7 @@ def run(td,host,first):
         agent('update_todo',ref=v,done=False)
         assert not pull()['data']['todoState']['items'][0].get('completedAt')
     finally:proc.terminate();proc.wait()
-for host in ['10.0.0.248','10.0.0.56']:
+for host in ['192.168.1.20','172.16.1.10']:
     with tempfile.TemporaryDirectory() as tmp:
         run(tmp,host,True)
         run(tmp,host,False)

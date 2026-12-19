@@ -101,7 +101,7 @@ const replicaApp=(()=>{
     changed=true
    }
    if(refresh)apply()
-   else if(ready&&!occupied()&&latestLook()){readAppearance();paint(db.theme,db.dark)}
+   else if(ready&&!occupied()&&latestLook()){readAppearance();paint(db.theme,localMode())}
    if(changed||!ready||!eq(store.savedList,store.vaults)){store.savedList=copy(store.vaults);await persist()}
    if(ready&&!live.has(id)&&!active().pending){location.replace('/');return}
    for(const [k,v] of Object.entries(store.v)){
@@ -296,7 +296,7 @@ const replicaApp=(()=>{
   track(active().local.todoState.items)
   window.initialRelay={...active().local,vaults:store.vaults}
   latestLook()
-  for(const name of ['dialogs','vault','workspace','seed','scenery','appearance','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
+  for(const name of ['dialogs','vault','workspace','seed','scenery','appearance','comments','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
   if(enabled('map')&&!enabled('tasks')&&!enabled('todo')&&!enabled('notes'))await openMap()
   ready=true;document.body.classList.remove('starting');el('gate').remove()
   showIdentity();el('accountBtn').onclick=accountMenu

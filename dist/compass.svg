@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<g fill="none" stroke="black" stroke-width="2"><circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="40"/><path d="M22 22L78 78M22 78L78 22M50 1L58 42 99 50 58 58 50 99 42 58 1 50 42 42Z"/></g>
+<path d="M50 1V50L42 42ZM99 50H50L58 42ZM50 99V50L58 58ZM1 50H50L42 58Z"/></svg>

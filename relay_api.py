@@ -226,7 +226,7 @@ def call(server,name,args,mode):
                     reconcile(prior)
                     extra['completed_todo_ref']=step
             steps.pop(ref,None)
-            t['history'].append({k:v for k,v in t.items() if k!='history'})
+            t['history'].append({k:v for k,v in t.items() if k not in ('history','comments')})
             t['updated']=stamp
             if 'todo' in args:
                 extra['todo_ref']=add_todo(args['todo']);attach(ref,extra['todo_ref']);steps[ref]=extra['todo_ref']

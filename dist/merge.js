@@ -1,5 +1,6 @@
 // Three-way reconciliation. Treat objects in ID lists independently.
 function blend(base,local,remote,path='',problems=[],preferLocal=true){
+ if(path.endsWith("/comments")&&base===undefined&&Array.isArray(local)&&Array.isArray(remote))base=[]
  const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y)
  if(same(local,base))return remote
  if(same(remote,base)||same(local,remote))return local

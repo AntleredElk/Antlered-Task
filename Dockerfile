@@ -4,7 +4,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir qrcode==8.2
 COPY accounts.py replica.py server.py relay_api.py relay_mcp.py ./
 COPY dist/ ./dist/
-RUN grep -q 'content="beta4"' dist/index.html && test -s dist/scenery.js && test -s dist/appearance.js
+RUN grep -q 'content="beta5"' dist/index.html && test -s dist/scenery.js && test -s dist/appearance.js
 USER 1000:1000
 EXPOSE 8787
 CMD ["python", "server.py"]

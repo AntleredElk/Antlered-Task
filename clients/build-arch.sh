@@ -29,7 +29,7 @@ END
 cat > "$d/.PKGINFO" <<END
 pkgname = relay-desktop
 pkgbase = relay-desktop
-pkgver = 1.0.0beta4-1
+pkgver = 1.0.0beta5-1
 pkgdesc = Antlered Task desktop launcher
 arch = any
 size = $(du -sb "$d/usr"|cut -f1)
@@ -37,4 +37,4 @@ builddate = $(date +%s)
 depend = chromium
 depend = zenity
 END
-tar --owner=root --group=root --zstd -cf relay-desktop-1.0.0beta4-1-any.pkg.tar.zst -C "$d" .PKGINFO usr
+tar --owner=root --group=root --zstd -cf relay-desktop-1.0.0beta5-1-any.pkg.tar.zst -C "$d" .PKGINFO usr

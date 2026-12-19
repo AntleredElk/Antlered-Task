@@ -1,5 +1,5 @@
-const version='relay-shell-1.0.0-beta4'
-const files=['/appearance.css','/appearance.js','/scenery.js','/cut.svg','/favicon.svg','/','/index.html','/jsQR.js','/import.js','/sheetreader.js','/sheetjs.js','/merge.js','/sync.js','/sync.css','/dialogs.js','/dialogs.css','/vault.js','/vault.css','/compact.css','/workspace.js','/seed.js','/app.js','/marked.js','/notes.js','/notes.css','/todo.js','/todo.css','/links.js','/links.css','/export.js','/map.js','/trial.js']
+const version='relay-shell-1.0.0-beta5'
+const files=['/compass.svg','/Spring.png','/Summer.png','/Autumn.png','/Winter.png','/Cyberpunk.png','/Ocean.png','/comments.js','/appearance.css','/appearance.js','/scenery.js','/cut.svg','/favicon.svg','/','/index.html','/jsQR.js','/import.js','/sheetreader.js','/sheetjs.js','/merge.js','/sync.js','/sync.css','/dialogs.js','/dialogs.css','/vault.js','/vault.css','/compact.css','/workspace.js','/seed.js','/app.js','/marked.js','/notes.js','/notes.css','/todo.js','/todo.css','/links.js','/links.css','/export.js','/map.js','/trial.js']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('relay-shell-')&&k!==version)await caches.delete(k)

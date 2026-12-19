@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         f=APP/'dist'/name
         if not f.is_file() or f.is_symlink():return self.send_error(404)
         data=f.read_bytes()
-        self.reply(data,{'.svg':'image/svg+xml','.js':'text/javascript','.css':'text/css','.html':'text/html'}.get(f.suffix,'text/plain'))
+        self.reply(data,{'.png':'image/png','.svg':'image/svg+xml','.js':'text/javascript','.css':'text/css','.html':'text/html'}.get(f.suffix,'text/plain'))
     def do_POST(self):
         with lock:self.handle_post()
     def handle_post(self):

@@ -3,17 +3,21 @@ const vaultListKey='relay.selection.vaults.v1'
 function vaultRecords(){return window.initialRelay?.vaults||JSON.parse(localStorage.getItem(vaultListKey)||'[]')}
 function knownVaults(){return [workVault,...vaultRecords().filter(v=>!v.deleted)]}
 const appearanceKey='relay.selection.appearance.v1'
+const modeKey='antlered.mode.local'
+function localMode(){return localStorage.getItem(modeKey)==='dark'}
+function setLocalMode(dark){localStorage.setItem(modeKey,dark?'dark':'light')}
 function shareAppearance(stamp=true){
  if(stamp)db.theme={...db.theme,changedAt:Date.now()}
  localStorage.setItem(appearanceKey,JSON.stringify({dark:!!db.dark,theme:db.theme||{}}))
 }
 function readAppearance(){
  const shared=JSON.parse(localStorage.getItem(appearanceKey)||'null')
- if(shared){db.dark=shared.dark;db.theme=shared.theme}
+ if(!localStorage.getItem(modeKey))setLocalMode(shared?.dark??db.dark)
+ if(shared){db.theme=shared.theme}
  else shareAppearance(false)
 }
 window.addEventListener('storage',e=>{
- if(e.key===appearanceKey&&e.newValue){readAppearance();render()}
+ if((e.key===appearanceKey||e.key===modeKey)&&e.newValue){readAppearance();render()}
 })
 window.addEventListener('pageshow',e=>{if(e.persisted){readAppearance();render()}})
 const requestedVault=new URLSearchParams(location.search).get('vault')||'work'
@@ -47,7 +51,15 @@ function paint(theme,dark,override=db.sceneOverride){
  }
  const {accent,paper,bg}=colors
  const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05)
- const on=contrast(accent,'#080d14')>contrast(accent,'#ffffff')?'#080d14':'#ffffff'
+ const inkFor=c=>contrast(c,'#000000')>contrast(c,'#ffffff')?'#000000':'#ffffff'
+ const on=inkFor(accent)
+ const ink=dark?'#edf3f8':'#172436'
+ for(const [name,c] of [['ink',paper],['bgInk',bg],['paperInk',paper]]){
+  style.setProperty('--'+name,contrast(c,ink)>=4.5?ink:inkFor(c))
+ }
+ style.setProperty('--mut','color-mix(in srgb,var(--ink) 76%,var(--paper))')
+ style.setProperty('--readAccent',contrast(accent,paper)>=4.5?accent:'var(--ink)')
+ style.setProperty('--onPale',contrast(accent,paper)>=5.5?accent:'var(--ink)')
  style.setProperty('--onAccent',on)
  style.setProperty('--pale','color-mix(in srgb,var(--accent) 11%,var(--paper))')
  style.setProperty('--line','color-mix(in srgb,var(--ink) 14%,var(--paper))')
@@ -56,7 +68,7 @@ function paint(theme,dark,override=db.sceneOverride){
  return [paper,bg].every(c=>contrast(c,dark?'#edf3f8':'#172436')>=5&&contrast(accent,c)>=3)
 }
 function vaultHeader(){
- readAppearance();paint(db.theme,db.dark)
+ readAppearance();paint(db.theme,localMode())
  const el=document.querySelector('.brand')
  el.title='Switch vault · '+vault.name
  el.setAttribute('aria-label',el.title)

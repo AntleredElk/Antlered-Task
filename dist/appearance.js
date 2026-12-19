@@ -3,13 +3,15 @@ const stylesAT={
  classic:['Classic'],
  trail:['Trailhead','#206348','#f6f2e6','#fffdf5','#8ad6a8','#101e1a','#1a3027'],
  sticker:['Sticker Club','#7041b2','#f2ecff','#fffbff','#d4abff','#201832','#312344'],
+ cyber:['Cyberpunk','#006378','#eaf2ff','#fafbff','#24f1f4','#080e20','#111a30'],
+ ocean:['Admiralty','#104763','#f1e7d0','#fff8e8','#f3cb83','#0b1c2a','#142c3c'],
  hours:['After Hours','#006c71','#e9f3fb','#f7fcff','#60f4ca','#080f22','#101d37']
 }
 const seasonAccents={Spring:['#a73d69','#ffa6ce'],Summer:['#007152','#72e8ba'],Autumn:['#a44314','#ffae68'],Winter:['#285eac','#8ecfff']}
 const reducedAT=window.matchMedia?.('(prefers-reduced-motion: reduce)')
 function sceneFor(theme,override){
  const d=new Date(),h=d.getHours(),s=theme?.scene||{},season=s.season in seasonAccents?s.season:['Winter','Spring','Summer','Autumn'][Math.floor((d.getMonth()+1)%12/3)]
- return {size:override??s.size??'Off',season,time:['Dawn','Day','Evening','Night'].includes(s.time)?s.time:h<5||h>=21?'Night':h<8?'Dawn':h<17?'Day':'Evening',moving:!!theme?.motion?.on&&!reducedAT?.matches,elk:!!theme?.motion?.elk}
+ return {art:['cyber','ocean'].includes(theme?.styleId)?theme.styleId:'lake',size:override??s.size??'Off',season,time:['Dawn','Day','Evening','Night'].includes(s.time)?s.time:h<5||h>=21?'Night':h<8?'Dawn':h<17?'Day':'Evening',moving:!!theme?.motion?.on&&!reducedAT?.matches,breath:theme?.motion?.breath!==false}
 }
 function resolvePalette(theme,dark,scene){
  const key=tone(dark),id=theme?.styleId,p=stylesAT[id],i=dark?4:1
@@ -48,12 +50,13 @@ function completionEffect(ids,last){
   if(last&&typeof todoOpen!=='undefined'&&todoOpen)$('remaining')?.animate?.([{boxShadow:'0 0 0 0 var(--accent)',transform:'scale(1)'},{boxShadow:'0 0 0 14px transparent',transform:'scale(1.25)'},{transform:'scale(1)'}],620)
  })
 }
-function refreshAT(){if(previewAT)previewAT();else if(typeof db!=='undefined'&&db.theme?.scene)paint(db.theme,db.dark)}
-reducedAT?.addEventListener?.('change',()=>{if(previewAT)previewAT();else paint(db.theme,db.dark)})
+function refreshAT(){if(previewAT)previewAT();else if(typeof db!=='undefined'&&db.theme?.scene)paint(db.theme,localMode())}
+reducedAT?.addEventListener?.('change',()=>{if(previewAT)previewAT();else paint(db.theme,localMode())})
 if(typeof ResizeObserver!=='undefined')setInterval(refreshAT,60000)
 function customize(){
  const theme=structuredClone(db.theme||{}),s=theme.scene??={},motion=theme.motion??={}
- let night=!!db.dark,override=db.sceneOverride
+ const initial=JSON.stringify(theme)
+ let night=localMode(),override=db.sceneOverride
  const choices=(id,label,vals)=>`<label>${label}<select id="${id}">${vals.map(v=>`<option>${v}</option>`).join('')}</select></label>`
  const flag=(id,label)=>`<label>${label}<input type="checkbox" id="${id}"></label>`
  const pair=(id,label)=>`<button id="${id}">${label}</button>`
@@ -69,19 +72,20 @@ function customize(){
  <div id="sceneAT">${choices('seasonAT','Season',['Automatic',...Object.keys(seasonAccents)])}${choices('timeAT','Time',['Automatic','Dawn','Day','Evening','Night'])}
  <canvas id="sampleAT"></canvas></div></section>
  <section class="atOptions" id="panelMotion" hidden>
- ${flag('movingAT','Enable motion')}${flag('elkAT','Elk activity')}${flag('checkAT','Completion effects')}
- <p class="mut">${reducedAT?.matches?'Your device has reduced motion enabled. Animations are paused.':'Elk activity appears in the landscape. All effects are silent.'}</p></section>
+ ${flag('movingAT','Enable motion')}${flag('elkAT','Winter breath')}${flag('checkAT','Completion effects')}
+ <p class="mut">${reducedAT?.matches?'Your device has reduced motion enabled. Animations are paused.':'Breath appears only in winter lake scenes. All effects are silent.'}</p></section>
  <div id="previewPaint"><span>Live preview</span><b>Next step</b></div><small id="paintIssue" role="status"></small>
  <div class="row">${pair('resetPaint','Reset colors')}<div class="grow"></div>${pair('cancelPaint','Cancel')}<button id="applyPaint" class="primary">Apply</button></div></div>`)
- $('dlg').addEventListener('close',()=>{previewAT=null;paint(db.theme,db.dark)},{once:true})
+ $('dlg').addEventListener('close',()=>{previewAT=null;paint(db.theme,localMode())},{once:true})
  function preview(){
   const scene=sceneFor(theme,override),good=paint(theme,night,override)
-  if(!good)paint(db.theme,db.dark)
-  $('applyPaint').disabled=!good
-  $('paintIssue').textContent=good?'':'Increase the contrast between the accent and surfaces.'
+  $('applyPaint').disabled=false
+  $('paintIssue').textContent=good?'':'Low contrast. Text colours adapt automatically.'
   const c=resolvePalette(theme,night,scene)
   for(const b of $('palettes').children)b.setAttribute('aria-pressed',String(b.dataset.color===c.accent))
   $('sceneAT').hidden=scene.size==='Off'
+  $('timeAT').parentElement.hidden=scene.art!=='lake'
+  $('seasonAT').parentElement.hidden=scene.art!=='lake'&&!theme.seasonal
   if(!$('sceneAT').hidden&&!$('panelLandscape').hidden)drawSample(scene)
   $('elkAT').disabled=$('checkAT').disabled=!motion.on
  }
@@ -95,11 +99,11 @@ function customize(){
  }
  function draw(){
   const id=theme.styleId||'classic',key=tone(night)
-  const area=id==='classic'?theme:((theme.variants??={})[id]??={})
+  const area=id==='classic'?theme:(theme.variants?.[id]||{})
   const c=resolvePalette(theme,night,sceneFor(theme,override))
   for(const b of $('looks').children){
    b.setAttribute('aria-pressed',String(b.dataset.look===id))
-   b.onclick=()=>{theme.styleId=b.dataset.look;night=theme.styleId==='hours';draw()}
+   b.onclick=()=>{theme.styleId=b.dataset.look;night=['hours','cyber'].includes(theme.styleId);draw()}
   }
   $('seasonColors').checked=!!theme.seasonal
   $('dayMode').setAttribute('aria-pressed',String(!night));$('nightMode').setAttribute('aria-pressed',String(night))
@@ -116,7 +120,7 @@ function customize(){
    const l=document.createElement('label'),input=document.createElement('input'),code=document.createElement('small')
    input.type='color';input.value=c[k];l.append(input,label,code);code.textContent=input.value
    input.disabled=k==='accent'&&!!theme.seasonal
-   input.oninput=()=>{code.textContent=(area[key]??={})[k]=input.value;preview()}
+   input.oninput=()=>{if(id!=='classic')(theme.variants??={})[id]=area;code.textContent=(area[key]??={})[k]=input.value;preview()}
    $('inks').append(l)
   }
   $('resetPaint').onclick=()=>{delete area[key];theme.seasonal=false;draw()}
@@ -127,15 +131,18 @@ function customize(){
  }
  $('overrideAT').value=override||'Inherit'
  $('overrideAT').onchange=e=>{override=e.target.selectedIndex?e.target.value:undefined;draw()}
- for(const [id,k] of [['movingAT','on'],['elkAT','elk'],['checkAT','checks']]){
-  $(id).checked=!!motion[k];$(id).onchange=e=>{motion[k]=e.target.checked;preview()}
+ for(const [id,k] of [['movingAT','on'],['elkAT','breath'],['checkAT','checks']]){
+  $(id).checked=k==='breath'?motion[k]!==false:!!motion[k];$(id).onchange=e=>{motion[k]=e.target.checked;preview()}
  }
  $('seasonColors').onchange=e=>{theme.seasonal=e.target.checked;draw()}
  $('dayMode').onclick=()=>{night=false;draw()}
  $('nightMode').onclick=()=>{night=true;draw()}
  $('cancelPaint').onclick=closeDlg
  $('applyPaint').onclick=()=>{
-  db.dark=night;db.theme=theme
+  setLocalMode(night)
+  const changed=initial!==JSON.stringify(theme)||db.sceneOverride!==override
+  if(!changed){closeDlg();render();return}
+  db.theme=theme
   if(override)db.sceneOverride=override;else delete db.sceneOverride
   shareAppearance();closeDlg();save('Appearance saved')
  }

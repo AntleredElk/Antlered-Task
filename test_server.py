@@ -26,7 +26,7 @@ def test():
    v=post('api/vaults',dict(name='Private',features=['todo','notes']))
    original=post('sync/pull')['changed']
    assert set(original)=={'work',v['id']}
-   w=original['work'];w['data']['notes']['a/b.md']=dict(text='abc',needs=[dict(customer='Matrox',topic='pads')])
+   w=original['work'];w['data']['notes']['a/b.md']=dict(text='abc',needs=[dict(customer='Meridian',topic='pads')])
    w['data']['todoState']['items']=[dict(id='1',text='call',done=False,children=[])]
    post('sync/push',dict(key='work',**w),b)
    assert a.post('/sync/push',json=dict(key='work',**w)).status_code==409
@@ -45,8 +45,8 @@ def test():
    print('pairing, replay, revocation, logout, login ok')
    post('account/pair',dict(code=post('account/issue')['code']),b)
    assert b.post('/account/profile',json={'display':'Unauthorised'}).status_code==401
-   post('account/profile',{'display':'Edward Kang'})
-   assert post('account/status')['display']=='Edward Kang'
+   post('account/profile',{'display':'Alex Morgan'})
+   assert post('account/status')['display']=='Alex Morgan'
    assert a.post('/account/profile',json=dict(name='new',current='bad')).status_code==401
    new=dict(name='new',password=secrets.token_urlsafe())
    post('account/profile',dict(**new,current=creds['password']))
