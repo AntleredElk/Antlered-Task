@@ -1,0 +1,8 @@
+.env
+data/*
+notes/*
+backups/
+tls/
+*.p12
+*.jks
+__pycache__/
