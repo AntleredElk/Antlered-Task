@@ -1,0 +1,9 @@
+# Use a certificate trusted by all clients. Keep the plain HTTP listener local.
+services:
+  relay:
+    environment:
+      RELAY_TLS: "1"
+    ports:
+      - "${RELAY_LAN_IP:?Set RELAY_LAN_IP to your VM address}:8443:8443"
+    volumes:
+      - ./tls:/tls:ro

@@ -1,0 +1,42 @@
+#todos{flex:1;overflow:auto;padding:clamp(22px,5vh,52px) 16px 60px;min-height:0}
+#listWrap{width:min(100%,740px);margin:auto}
+#listWrap .title{margin-bottom:18px}
+#listWrap h1{font-size:27px}
+#todos button.plain{padding:6px;border-radius:6px}
+#todos button.plain:hover{background:var(--pale);color:var(--accent)}
+#todos button svg{width:17px;height:17px}
+#todos .entry{display:flex;align-items:center;gap:9px;padding:6px 8px 6px 14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;color:var(--accent)}
+#todos .entry:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--pale)}
+#todos .entry input{color:var(--ink);font-size:16px;flex:1;border:0;outline:0;padding:6px 0;background:transparent}
+#todos .entry input::placeholder{color:var(--mut)}
+#todos .primary{padding:6px 14px;border-radius:7px}
+#todos .entry button:disabled{color:var(--mut);background:var(--bg);cursor:default}
+.tList:not(:empty){background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:0 10px;margin-top:14px}
+.tList>.branch+.branch{border-top:1px solid var(--line)}
+.branch{padding:3px 0}
+.tLine{display:flex;align-items:center;gap:5px;min-height:43px;border-radius:7px;padding:2px 4px 2px 0}
+.tLine:hover,.tLine:focus-within{background:var(--hover)}
+.tLine input[type=checkbox]{appearance:none;border:1.5px solid var(--mut);width:18px;height:18px;flex:none;border-radius:6px;cursor:pointer;padding:0;margin:0 5px 0 0;display:grid;place-items:center}
+.tLine input:checked,.tLine input:indeterminate{background:var(--accent);border-color:var(--accent)}
+.tLine input:checked:after,.tLine input:indeterminate:after{content:"";width:8px;height:4px;border:solid var(--paper);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.tLine input:indeterminate:after{height:0;transform:none;border-left:0}
+#todos .label{flex:1;text-align:left;justify-content:start;white-space:normal;overflow-wrap:anywhere;min-width:0;color:var(--ink);font-weight:500;font-size:16px;background:none;padding:6px 0}
+#todos .checked .label{text-decoration:line-through;color:var(--mut)}
+.tChildren{margin:0 0 4px 35px;border-left:1px solid var(--line);padding-left:4px}
+.tChildren .branch{padding:0}
+.tChildren .tLine{min-height:36px}
+#todos .tChildren .label,#todos .tChildren .entry input{font-size:14px}
+#todos .tChildren .entry{padding:3px 5px 3px 10px;margin:4px 5px 6px 22px}
+#todos .caret{width:28px;flex:none}
+#todos .caret svg{transition:transform .12s}
+#todos .caret[aria-expanded=true] svg{transform:rotate(90deg)}
+#todos .progress{font-size:13px;color:var(--mut);margin-right:6px;font-variant-numeric:tabular-nums}
+#todos .rename{flex:1;width:0}
+#doneToggle{margin-top:16px;font-weight:600}
+#doneToggle[aria-expanded=true] svg{transform:rotate(90deg)}
+#finished:not(:empty){margin-top:6px}
+#todos .remove:hover{color:#ce4343;background:#ef555514}
+#todoUndo{font-size:13px}
+@media(hover:hover){.tLine .remove{opacity:0}.tLine:hover .remove,.tLine:focus-within .remove{opacity:1}}
+@media(max-width:760px){#todos{height:calc(100dvh - 60px);padding:20px 10px}.tList:not(:empty){padding:0 3px}.tChildren{margin-left:18px;padding-left:0}#todos .tChildren .entry{margin-left:5px}#todos .caret{width:22px}.tLine{gap:3px}#todos .label{font-size:15px}#todos .entry{gap:4px}#todos .primary{padding:6px 9px}}
+@media(max-width:420px){body header{padding:0 5px}body nav{margin-left:1px;gap:3px}body nav button{padding-inline:2px}body #actions button{padding:5px}body .brand svg{width:26px}}
