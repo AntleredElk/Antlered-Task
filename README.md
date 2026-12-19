@@ -1,28 +1,5 @@
 # Antlered Task • Beta 3
 
-## Existing installation on MyApps
-
-Sync each device and resolve any conflicts first. Keep the Beta 2 installation intact for rollback. Extract this release into its own **Antlered-Task-Beta-3** directory beside **Relay**. The following commands assume the previous install lives at ~/Relay with the original bind mounts. Run them from a shell that can preserve file ownership. If you customized the mounts, use the actual mount paths instead.
-
-```sh
-cd ~/Relay
-docker compose ps
-docker compose stop relay
-```
-
-With the old service stopped, copy the data into a clean release directory. The check below stops if either destination exists.
-
-```sh
-(
-  set -eu
-  cd ~/Antlered-Task-Beta-3
-  test ! -e data && test ! -e notes || { echo "Use a fresh release directory"; exit 1; }
-  cp -a ~/Relay/data ~/Relay/notes .
-  if [ -f ~/Relay/.env ]; then cp -p ~/Relay/.env .env; fi
-  if [ -d ~/Relay/tls ]; then cp -a ~/Relay/tls .; fi
-)
-```
-
 **For direct LAN access only**, remove the old address overrides from the new copy of .env. Keep the original non-root UID and GID that own the data. Remove any custom host IP from the shell environment too. For an existing HTTPS installation skip this block, keep the same URL and follow the proxy or TLS section below.
 
 ```sh
