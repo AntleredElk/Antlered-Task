@@ -1,4 +1,4 @@
-# Upgrading Antlered Task to Beta 5
+# Upgrading Antlered Task to Beta 6
 
 These steps use two separate directories so you can keep the previous installation intact. They assume a Linux server, the standard Compose mounts and either private HTTP or an existing reverse proxy. Keep your current server address.
 
@@ -6,12 +6,12 @@ These steps use two separate directories so you can keep the previous installati
 
 1. Wait for **Synced** on every device, resolve conflicts and close all app windows. Pause agent writes.
 2. In your current installation, run `sh backup.sh`. Copy the resulting private archive off the server. Save TLS material separately.
-3. Extract `Antlered-Task-Beta-5.zip` to a new directory beside the previous installation. Preserve hidden files and the `dist/` directory. Use a different Compose project name for each installation. If you set `COMPOSE_PROJECT_NAME`, custom paths or overrides, adjust the commands first.
+3. Extract `Antlered-Task-Beta-6.zip` to a new directory beside the previous installation. Preserve hidden files and the `dist/` directory. Use a different Compose project name for each installation. If you set `COMPOSE_PROJECT_NAME`, custom paths or overrides, adjust the commands first.
 4. For direct TLS, also copy the protected `tls/` folder and use `docker compose -f compose.yaml -f compose.tls.yaml` for both installations. With a separate Nginx proxy, keep your current proxy configuration.
 
 ## Switch versions
 
-Open a shell in the extracted Beta 5 folder. Change the first line to the absolute path of the existing installation. Use an account that can preserve ownership when copying private files.
+Open a shell in the extracted Beta 6 folder. Change the first line to the absolute path of the existing installation. Use an account that can preserve ownership when copying private files.
 
 ```sh
 old=/path/to/previous-installation
@@ -39,18 +39,18 @@ Use the browser address you normally use, including HTTPS and any custom port. F
 
 ```sh
 curl -fsS http://127.0.0.1:8787/health
-curl -fsS http://127.0.0.1:8787/ | grep -o 'content="beta5"'
+curl -fsS http://127.0.0.1:8787/ | grep -o 'content="beta6"'
 ```
 
-Expect `{"ok":true}` and `content="beta5"`. With a configured origin, use the matching URL through your proxy. Sign in with your existing account. **If asked to create a new owner, stop and check the data mount.** Verify vaults, tasks and Markdown before making edits. An existing task should show a collapsed Comments section.
+Expect `{"ok":true}` and `content="beta6"`. With a configured origin, use the matching URL through your proxy. Sign in with your existing account. **If asked to create a new owner, stop and check the data mount.** Verify vaults, tasks and Markdown before making edits. Open View and check for the Row density selector. Custom column widths carry over. To try the new proportions, take a screenshot of your existing layout and use View → Reset columns. This resets the visible fields, order, widths and density.
 
-If the server reports Beta 5 but the browser shows an older version, open the app online, let the offline cache update, close every window for that address and reopen. Never clear storage with unsynced work.
+If the server reports Beta 6 but the browser shows an older version, open the app online, let the offline cache update, close every window for that address and reopen. Never clear storage with unsynced work.
 
-Windows and Arch launchers load the server UI. Android Beta 5 uses a separate package and temporary signing key. Pair it alongside your previous installation. Verify your data before removing the old app.
+Windows and Arch launchers load the server UI. Android Beta 6 uses a separate package and temporary signing key. Pair it alongside your previous installation. Verify your data before removing the old app.
 
 ## Roll back
 
-Close clients and save any new work separately. The original installation only contains data from before the switch. Keep the new directory for recovery. From the Beta 5 folder, with the same `old` variable as above, run the following commands.
+Close clients and save any new work separately. The original installation only contains data from before the switch. Keep the new directory for recovery. From the Beta 6 folder, with the same `old` variable as above, run the following commands.
 
 ```sh
 docker compose stop relay

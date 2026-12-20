@@ -100,8 +100,8 @@ body[data-style=cyber].dark{--cyberViolet:#ef91fa}
 [data-style=ocean] main .title:before{content:"";width:35px;height:35px;flex:none;background:currentColor;mask:url(compass.svg) center/contain no-repeat}
 [data-style=ocean] main:after{content:"";position:fixed;bottom:2vh;right:5%;width:min(21vw,240px);aspect-ratio:1;background:currentColor;opacity:.048;mask:url(compass.svg) center/contain no-repeat;pointer-events:none}
 @media(max-width:650px){[data-style=ocean] main .title:before{display:none}}
-#dlg .grid.flagGrid{grid-template-columns:minmax(120px,1fr) auto;align-items:end;gap:12px;margin-bottom:14px}
-#dlg .flagChoices{display:grid;grid-template-columns:auto auto;gap:6px;align-items:center;margin:6px 0}
+#dlg .grid.flagGrid{grid-template-columns:minmax(120px,1fr) auto;align-items:start;gap:12px;margin-bottom:14px}
+#dlg .flagChoices{display:grid;grid-template-columns:auto auto;gap:5px 6px;align-items:center;margin:6px 0}
 #dlg .flagChoices small{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--ink)}
 #dlg .flagChoices label{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:8px 10px;min-height:39px;border-radius:9px;border:1px solid var(--line);font-size:13px;cursor:pointer}
 #dlg .flagChoices input{margin:0;accent-color:var(--accent);width:14px;height:14px}
@@ -123,3 +123,34 @@ body[data-style=cyber].dark{--cyberViolet:#ef91fa}
 .postBody :is(h1,h2,h3,h4,h5,h6,p,pre,ul,ol,blockquote){font-size:14px;margin:2px 0;white-space:pre-wrap}
 .postBody a{color:var(--readAccent);text-decoration:underline}
 @media(max-width:615px){#dlg .grid.flagGrid{grid-template-columns:1fr;gap:0}#dlg .flagChoices{grid-template-columns:max-content auto}#dlg .flagChoices label{padding:6px;font-size:12px}}
+
+/* The RF restore action can add another line beneath the control. */
+#dlg .flagGrid>label,#dlg .flagChoices small{line-height:18px;font-weight:600}
+#dlg .flagGrid #rf{height:39px;margin-top:5px}
+#dlg .flagGrid .rfBack{display:block;white-space:normal;text-align:left}
+#dlg .flagChoices input[type=checkbox]{appearance:none;flex:0 0 15px;width:15px;height:15px;padding:0;display:grid;place-items:center;background:var(--paper);border:1.5px solid var(--mut);border-radius:4px;cursor:pointer}
+#dlg .flagChoices input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+#dlg .flagChoices input:checked:after{content:"";width:7px;height:4px;border:solid var(--onAccent);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+#nav button{position:relative;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+#nav button.lifting{opacity:.65;background:var(--pale);cursor:grabbing}
+#nav button.beforeTab:before,#nav button.afterTab:after{content:"";position:absolute;top:18%;bottom:12%;width:3px;border-radius:3px;background:var(--accent)}
+#nav button.beforeTab:before{left:-2px}
+#nav button.afterTab:after{right:-2px}
+#box :is(th,td):is([data-field=status],[data-field=idle]){padding-inline:4px}
+#box th[data-field=idle]{letter-spacing:0;font-size:11px}
+#box td:last-child{text-align:center}
+#box .clip{overflow-wrap:anywhere}
+body[data-density=Compact] #box .clip{-webkit-line-clamp:1}
+body[data-density=Standard] #box .clip{-webkit-line-clamp:2}
+body[data-density=Comfortable] #box .clip{-webkit-line-clamp:4}
+body[data-density=Compact] #box td{height:38px;padding-block:2px}
+body[data-density=Standard] #box td{height:44px;padding-block:2px}
+#box td[data-field=status] .pill{gap:3px;padding-inline:5px}
+#box .grip{touch-action:none}
+#shore:not(.wide){height:clamp(48px,5vw,100px)}
+#shore.wide{height:clamp(100px,9.6875vw,24dvh)}
+#shore.wide[data-art=lake]{height:clamp(100px,13.02vw,24dvh)}
+#nav button[hidden]{display:none}
+#box th[data-field=idle] svg{width:13px;margin-left:1px}
+#box td[data-field=status] .pill{max-width:100%;white-space:normal}
+#box td[data-field=status] .pill svg{flex-shrink:0}

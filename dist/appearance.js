@@ -11,7 +11,7 @@ const seasonAccents={Spring:['#a73d69','#ffa6ce'],Summer:['#007152','#72e8ba'],A
 const reducedAT=window.matchMedia?.('(prefers-reduced-motion: reduce)')
 function sceneFor(theme,override){
  const d=new Date(),h=d.getHours(),s=theme?.scene||{},season=s.season in seasonAccents?s.season:['Winter','Spring','Summer','Autumn'][Math.floor((d.getMonth()+1)%12/3)]
- return {art:['cyber','ocean'].includes(theme?.styleId)?theme.styleId:'lake',size:override??s.size??'Off',season,time:['Dawn','Day','Evening','Night'].includes(s.time)?s.time:h<5||h>=21?'Night':h<8?'Dawn':h<17?'Day':'Evening',moving:!!theme?.motion?.on&&!reducedAT?.matches,breath:theme?.motion?.breath!==false}
+ return {sky:s.sky,art:['cyber','ocean'].includes(theme?.styleId)?theme.styleId:'lake',size:override??s.size??'Off',season,time:['Dawn','Day','Evening','Night'].includes(s.time)?s.time:h<5||h>=21?'Night':h<8?'Dawn':h<17?'Day':'Evening',moving:!!theme?.motion?.on&&!reducedAT?.matches,breath:theme?.motion?.breath!==false}
 }
 function resolvePalette(theme,dark,scene){
  const key=tone(dark),id=theme?.styleId,p=stylesAT[id],i=dark?4:1
@@ -70,7 +70,7 @@ function customize(){
  <section class="atOptions" id="panelLandscape" hidden>
  ${choices('sizeAT','All vaults',['Off','Compact','Full'])}${choices('overrideAT','This vault',['Inherit','Off','Compact','Full'])}
  <div id="sceneAT">${choices('seasonAT','Season',['Automatic',...Object.keys(seasonAccents)])}${choices('timeAT','Time',['Automatic','Dawn','Day','Evening','Night'])}
- <canvas id="sampleAT"></canvas></div></section>
+ ${choices('skyAT','Skyline',['Violet','Dusk','Rain'])}<canvas id="sampleAT"></canvas></div></section>
  <section class="atOptions" id="panelMotion" hidden>
  ${flag('movingAT','Enable motion')}${flag('elkAT','Winter breath')}${flag('checkAT','Completion effects')}
  <p class="mut">${reducedAT?.matches?'Your device has reduced motion enabled. Animations are paused.':'Breath appears only in winter lake scenes. All effects are silent.'}</p></section>
@@ -84,7 +84,8 @@ function customize(){
   const c=resolvePalette(theme,night,scene)
   for(const b of $('palettes').children)b.setAttribute('aria-pressed',String(b.dataset.color===c.accent))
   $('sceneAT').hidden=scene.size==='Off'
-  $('timeAT').parentElement.hidden=scene.art!=='lake'
+  $('timeAT').parentElement.hidden=scene.art!=='lake'||scene.size==='Compact'
+  $('skyAT').parentElement.hidden=scene.art!=='cyber'||scene.size!=='Compact'
   $('seasonAT').parentElement.hidden=scene.art!=='lake'&&!theme.seasonal
   if(!$('sceneAT').hidden&&!$('panelLandscape').hidden)drawSample(scene)
   $('elkAT').disabled=$('checkAT').disabled=!motion.on
@@ -126,7 +127,7 @@ function customize(){
   $('resetPaint').onclick=()=>{delete area[key];theme.seasonal=false;draw()}
   preview()
  }
- for(const [id,k] of [['sizeAT','size'],['seasonAT','season'],['timeAT','time']]){
+ for(const [id,k] of [['sizeAT','size'],['seasonAT','season'],['timeAT','time'],['skyAT','sky']]){
   const el=$(id);el.value=s[k]||el.options[0].value;el.onchange=()=>{s[k]=el.value;draw()}
  }
  $('overrideAT').value=override||'Inherit'

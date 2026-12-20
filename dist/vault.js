@@ -76,6 +76,7 @@ function vaultHeader(){
  const nav=$('nav')
  ;[...nav.children].forEach((b,j)=>b.hidden=!enabled(['tasks','tasks','notes','todo'][j]))
  if(enabled('map'))nav.insertAdjacentHTML('beforeend','<button id="mapTab" onclick="openMap()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="10" r="3"/><circle cx="8" cy="19" r="3"/><path d="M9 7l6 2M7 9l1 7m3 1 5-5"/></svg>Map</button>')
+ orderTabs(nav)
  window.vaultMapTab?.()
 }
 async function switchVault(id){
@@ -164,4 +165,95 @@ async function changeVault(v,remove){
   if(here&&remove)location.replace(location.pathname)
   else await vaultMenu()
  }catch(e){relayNotice('Could not update vault',e.message)}
+}
+
+// Feature IDs stay stable even if a vault hides some tabs.
+const tabKeys=['tasks','archive','notes','todo','map']
+function orderTabs(nav){
+ const nodes=[...nav.children]
+ nodes.forEach((b,i)=>{
+  b.dataset.tab=tabKeys[i]
+  b.title='Drag to reorder · Alt + Left or Right'
+  b.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight')
+ })
+ const order=Array.isArray(db.tabOrder)?db.tabOrder:[]
+ for(const key of new Set([...order,...tabKeys])){
+  const b=nodes[tabKeys.indexOf(key)]
+  if(b)nav.append(b)
+ }
+ if(nav.dataset.ready)return
+ nav.dataset.ready='yes'
+ let drag=null,ignoreClick=false
+ const visible=()=>[...nav.children].filter(b=>!b.hidden)
+ function move(button,index){
+  const tabs=visible(),from=tabs.indexOf(button)
+  if(from<0||from===index||!tabs[index])return
+  tabs.splice(from,1);tabs.splice(index,0,button)
+  const ids=tabs.map(b=>b.dataset.tab)
+  let i=0
+  db.tabOrder=[...nav.children].map(b=>b.hidden?b.dataset.tab:ids[i++])
+  save()
+  const moved=[...nav.children].find(b=>b.dataset.tab===button.dataset.tab)
+  moved?.focus({preventScroll:true})
+ }
+ nav.onkeydown=e=>{
+  if(e.key==='Escape'&&drag){e.preventDefault();finish(false);return}
+  const b=e.target.closest('button')
+  if(!b||!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  move(b,visible().indexOf(b)+(e.key==='ArrowRight'?1:-1))
+ }
+ nav.addEventListener('click',e=>{
+  if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();ignoreClick=false}
+ },true)
+ function start(){
+  if(!drag||!drag.b.isConnected)return
+  drag.active=true;ignoreClick=true
+  drag.b.classList.add('lifting')
+  nav.setPointerCapture(drag.id)
+ }
+ function finish(commit){
+  if(!drag)return
+  const d=drag;drag=null
+  clearTimeout(d.timer)
+  if(nav.hasPointerCapture(d.id))nav.releasePointerCapture(d.id)
+  for(const b of nav.children)b.classList.remove('lifting','beforeTab','afterTab')
+  if(commit&&d.active)move(d.b,d.index)
+ }
+ nav.onpointerdown=e=>{
+  const b=e.target.closest('button')
+  if(!b||e.button!==0||!e.isPrimary||drag)return
+  ignoreClick=false
+  drag={b,id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',index:visible().indexOf(b)}
+  if(drag.touch)drag.timer=setTimeout(start,350)
+ }
+ nav.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  if(!drag.active){
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+   if(drag.touch){ignoreClick=true;finish(false);return}
+   start()
+  }
+  const list=visible(),from=list.indexOf(drag.b)
+  if(from<0)return finish(false)
+  let dest=from
+  list.forEach((b,i)=>{
+   b.classList.remove('beforeTab','afterTab')
+   const rect=b.getBoundingClientRect(),mid=rect.left+rect.width/2
+   if(i<from&&e.clientX<mid)dest=Math.min(dest,i)
+   if(i>from&&e.clientX>mid)dest=Math.max(dest,i)
+  })
+  drag.index=dest
+  if(dest!==from)list[dest].classList.add(dest<from?'beforeTab':'afterTab')
+ }
+ nav.onpointerup=e=>{if(drag?.id===e.pointerId)finish(true)}
+ nav.onpointercancel=nav.onlostpointercapture=e=>{if(drag?.id===e.pointerId)finish(false)}
+ nav.oncontextmenu=e=>{if(drag)e.preventDefault()}
+ window.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)finish(false)})
+ window.addEventListener('blur',()=>finish(false))
+}
+function resetTabOrder(){
+ delete db.tabOrder
+ save('Tab order reset')
+ closeDlg()
 }

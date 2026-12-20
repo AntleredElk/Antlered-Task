@@ -2,7 +2,7 @@
 
 A self-hosted workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. No reminder schedule to maintain.
 
-**Beta 5** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
+**Beta 6** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
 
 ![Active requests with their next steps and time since the last update, shown with the optional winter landscape](docs/tasks.png)
 
@@ -17,6 +17,12 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 - **Archive** shows when work closed. Reopening a task restores its urgent and sample indicators.
 - **Vaults** separate collections such as work and personal projects. Choose which tools appear in each.
 - **Import and export** let you work with Excel, CSV and ODS files. [See column matching and limits](docs/guide.md#import-tasks).
+
+## Make it your own
+
+- Drag a tab to move it. On touchscreens, hold it briefly before dragging. With a tab focused, use Alt + Left or Right. The order is saved per vault. **Settings → Reset tab order** restores the original layout.
+- Open **View → Row density** to show one, two or four lines. Standard uses two lines. Drag a header’s right edge to resize a column or hover over clipped text to read it. **Reset columns** also restores the default order, visibility and widths.
+- Tap the landscape to switch between Compact and Full. Compact shows a dedicated panorama for each season. Full adds time-of-day choices for seasonal scenes. Cyberpunk has Violet, Dusk and Rain options in Compact.
 
 <details>
 <summary>See comments and optional themes</summary>
@@ -54,7 +60,7 @@ Use the same trusted HTTPS address on every device. Open **Settings → Devices*
 | --- | --- |
 | Web | Open the server address in a modern browser. |
 | Windows x64 | Run the Edge launcher in `clients/Antlered-Task-Windows.exe`. |
-| Arch Linux | Install the Chromium launcher with `sudo pacman -U ./clients/relay-desktop-1.0.0beta5-1-any.pkg.tar.zst`. |
+| Arch Linux | Install the Chromium launcher with `sudo pacman -U ./clients/relay-desktop-1.0.0beta6-1-any.pkg.tar.zst`. |
 | Android 9+ | Install `clients/Antlered-Task-Android.apk` and enter the server address. |
 
 The desktop launchers use browser storage. Android bundles the interface. Open each vault online first, then test reopening it offline before travelling. Active clients check for changes every four seconds and on reconnection. Keep the app open until it says **Synced**. Conflicting edits to the same field require review.

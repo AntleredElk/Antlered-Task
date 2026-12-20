@@ -7,7 +7,7 @@ int main(void){
  snprintf(path,sizeof(path),"%s\\Relay-server.txt",getenv("LOCALAPPDATA"));
  FILE *f=fopen(path,"r");if(f){fgets(url,sizeof(url),f);fclose(f);}
  if(!url[0]||(GetAsyncKeyState(VK_SHIFT)&0x8000)){
-  printf("Antlered Task Beta 5 - enter your HTTPS server address (no path): ");fflush(stdout);
+  printf("Antlered Task Beta 6 - enter your HTTPS server address (no path): ");fflush(stdout);
   if(!fgets(url,sizeof(url),stdin))return 1;
  }
  url[strcspn(url,"\r\n")]=0;

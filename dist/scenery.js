@@ -1,11 +1,15 @@
 
 // Illustrated banners. Keep the elk and cabin at their native proportions.
-// Extra horizontal room in compact mode is taken up by open water and sky.
+// Crop uniformly around the elk on small displays.
 let shoreButton,shoreObserver,shoreState,shoreKey,shoreFrame,shoreSerial=0,sampleSerial=0
 const shoreImages=new Map()
 function shoreArt(scene){
  const lake=scene.art==='lake'
  const file=lake?scene.season:scene.art==='ocean'?'Ocean':'Cyberpunk'
+ if(scene.size==='Compact'){
+  const sky=scene.art==='cyber'&&['Dusk','Rain'].includes(scene.sky)?'-'+scene.sky:''
+  return {file:file+sky+'-Compact',row:lake?{Spring:0,Summer:1,Autumn:2,Winter:4}[scene.season]:0}
+ }
  const row=lake?({Dawn:0,Day:1,Evening:2,Night:new Date().getDate()%3?4:3}[scene.time]):0
  return {file,row}
 }
@@ -37,36 +41,54 @@ function winterPlate(b,x,y){
  b.drawImage(b.canvas,x-19,y+23,7,8,x-28,y+23,7,8)
 }
 function shorePlate(im,scene,row){
- const lake=scene.art==='lake',h=lake?200:im.height
- const src=shoreCanvas(1536,h),b=src.getContext('2d',{willReadFrequently:true})
- const y=lake?[2,207,412,617,822][row]:0
- b.drawImage(im,0,y,1536,h,0,0,1536,h)
+ const lake=scene.art==='lake',compact=scene.size==='Compact',atlas=lake&&!compact
+ const h=atlas?200:im.height,src=shoreCanvas(im.width,h),b=src.getContext('2d',{willReadFrequently:true})
+ const y=atlas?[2,207,412,617,822][row]:0
+ b.drawImage(im,0,y,im.width,h,0,0,im.width,h)
  const winter=lake&&scene.season==='Winter'
- const mouth=[80.5,80.5,82,79,82.45][row]
- if(winter)winterPlate(b,448,Math.round(mouth)-23)
- return {src,winter,mouth}
-}
-function shoreLayout(w,h,scene,src){
- const scale=h/src.height,span=w/scale
- const [left,right]=scene.art==='ocean'?[298,1235]:scene.art==='cyber'?[470,1250]:[515,1140]
- if(span<=1536){
-  // Favour the left headland on narrow phones.
-  const focus=scene.art==='ocean'?175:365
-  const start=Math.max(0,Math.min(1536-span,focus-span*.26))
-  return [[start,0,span,w]]
+ const mouth=compact?29:[80.5,80.5,82,79,82.45][row]
+ if(winter&&atlas)winterPlate(b,448,Math.round(mouth)-23)
+ if(winter&&compact){
+  // Replace painted vapour with nearby sky so the breath toggle works.
+  const patch=b.getImageData(348,12,52,33),sky=b.getImageData(407,12,52,33)
+  for(let i=0;i<patch.data.length;i+=4){
+   const x=(i/4)%52,y=Math.floor(i/208)
+   const fade=Math.max(0,Math.min(1,x/3,(52-x)/7,y/8,(33-y)/7))
+   for(let k=0;k<3;k++)patch.data[i+k]+=(sky.data[i+k]-patch.data[i+k])*fade
+  }
+  b.putImageData(patch,348,12)
  }
- return [[0,0,left,left*scale],[left,left*scale,right-left,w-(1536-right+left)*scale],[right,w-(1536-right)*scale,1536-right,(1536-right)*scale]]
+ return {src,winter,mouth}
 }
 function shoreFit(canvas,plate,scene){
  const w=canvas.width,h=canvas.height,base=shoreCanvas(w,h),c=base.getContext('2d'),src=plate.src
  c.imageSmoothingQuality='high'
- const cuts=shoreLayout(w,h,scene,src)
- for(const [sx,dx,sw,dw] of cuts)c.drawImage(src,sx,0,sw,src.height,Math.round(dx),0,Math.round(dx+dw)-Math.round(dx),h)
- return {base,scale:h/src.height,origin:-cuts[0][0]}
+ const compact=scene.size==='Compact',lake=scene.art==='lake'
+ const focus=compact?(scene.art==='ocean'?255:320):(lake?365:scene.art==='ocean'?250:365)
+ const scale=Math.max(h/src.height,Math.min(w/src.width,h/src.height*(compact?1:lake?1.1:1.03)))
+ const width=src.width*scale,top=(h-src.height*scale)/2
+ const left=width<=w?(w-width)/2:Math.min(0,Math.max(w-width,w*.26-focus*scale))
+ if(width<w-.5){
+  // Ultra-wide screens get softly blended margins behind the intact art.
+  c.save()
+  const zoom=w/src.width*1.08
+  c.filter='blur('+Math.ceil(h*.09)+'px)'
+  c.drawImage(src,-w*.04,(h-src.height*zoom)/2,w*1.08,src.height*zoom)
+  c.restore()
+  const fade=Math.min(width*.055,h*.55)
+  const layer=shoreCanvas(w,h),ctx=layer.getContext('2d')
+  ctx.drawImage(src,left,top,width,src.height*scale)
+  const mask=ctx.createLinearGradient(left,0,left+width,0)
+  mask.addColorStop(0,'transparent');mask.addColorStop(fade/width,'black')
+  mask.addColorStop(1-fade/width,'black');mask.addColorStop(1,'transparent')
+  ctx.globalCompositeOperation='destination-in';ctx.fillStyle=mask;ctx.fillRect(0,0,w,h)
+  c.drawImage(layer,0,0)
+ }else c.drawImage(src,left,top,width,src.height*scale)
+ return {base,scale,left,top}
 }
 function drawSample(scene){
  const sample=$('sampleAT'),id=++sampleSerial,{file,row}=shoreArt(scene)
- sample.width=680;sample.height=104
+ sample.width=1200;sample.height=scene.size==='Compact'?60:scene.art==='lake'?156:116
  shoreLoad(file).then(im=>{
   if(id!==sampleSerial||!sample.isConnected)return
   const plate=shorePlate(im,scene,row)
@@ -129,6 +151,7 @@ function renderShore(scene){
   shoreObserver=new ResizeObserver(()=>renderShore(shoreState));shoreObserver.observe(shoreButton)
  }
  shoreState=scene
+ shoreButton.dataset.art=scene.art
  shoreButton.hidden=!visible;shoreButton.classList.toggle('wide',scene.size==='Full')
  const {file,row}=shoreArt(scene),w=shoreButton.clientWidth,h=shoreButton.clientHeight
  const key=JSON.stringify([scene,w,h,document.hidden,row])
@@ -136,7 +159,7 @@ function renderShore(scene){
  shoreKey=key;cancelAnimationFrame(shoreFrame)
  const serial=++shoreSerial
  if(!visible||document.hidden||!w||!h)return
- const full=scene.size==='Full',label=scene.art==='lake'?scene.season+' · '+scene.time:file
+ const full=scene.size==='Full',label=scene.art==='lake'?scene.season+(full?' · '+scene.time:''):file
  shoreButton.setAttribute('aria-expanded',String(full))
  shoreButton.setAttribute('aria-label',(full?'Collapse':'Expand')+' landscape · '+label)
  const canvas=shoreButton.firstElementChild
@@ -144,7 +167,7 @@ function renderShore(scene){
   if(serial!==shoreSerial)return
   const ratio=Math.min(2,window.devicePixelRatio||1)
   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
-  const c=canvas.getContext('2d'),plate=shorePlate(im,scene,row),{base,scale,origin}=shoreFit(canvas,plate,scene)
+  const c=canvas.getContext('2d'),plate=shorePlate(im,scene,row),{base,scale,left,top}=shoreFit(canvas,plate,scene)
   let prev=-100
   function tick(now){
    if(serial!==shoreSerial)return
@@ -153,7 +176,9 @@ function renderShore(scene){
     if(scene.moving){
      c.save();c.scale(ratio,ratio);atmosphere(c,scene,w,h,now/1000,row);c.restore()
      if(plate.winter&&scene.breath){
-      c.save();c.scale(scale,scale);c.translate(origin+224,plate.mouth-76.45)
+      c.save();c.translate(left+scale*(full?415.8:347),top+scale*plate.mouth)
+      const unit=scale*(full?1:.82)
+      c.scale(unit,unit);c.translate(-191.8,-76.45)
       winterBreath(c,Math.floor(now*.024)%120);c.restore()
      }
     }

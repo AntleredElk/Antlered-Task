@@ -51,7 +51,7 @@ function byTime(a,b,dir){
 }
 function render(){
 names.idle=archive?'Closed':'Inactive'
-document.body.classList.toggle('dark',localMode());document.body.classList.toggle('roomy',!!db.roomy)
+document.body.classList.toggle('dark',localMode());document.body.classList.toggle('roomy',rowDensity()==='Comfortable');document.body.dataset.density=rowDensity()
 $('nav').innerHTML=['Tasks','Archive'].map((a,j)=>'<button class="'+(!todoOpen&&!notesOpen&&archive==!!j?'on':'')+'" onclick="page('+!!j+')">'+i(j?'archive':'tasks')+a+'</button>').join('') + '<button class="'+(notesOpen?'on':'')+'" onclick="openNotes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h14v13l-5 5H5zM14 21v-5h5M8 8h8M8 12h5"/></svg>Notes</button><button class="'+(todoOpen?'on':'')+'" onclick="openTodo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg>To-do</button>'
 vaultHeader()
 $('actions').innerHTML=(previous&&!todoOpen?button('undo','Undo','undo()'):'')+button(localMode()?'sun':'moon','Switch theme','dark()')+button('gear','Settings and data','settings()')
@@ -63,11 +63,11 @@ let [k,dir]=currentSort().split(':')
 rows.sort((a,b)=>archive&&(k==='default'||k==='idle')?byTime(a.closedAt,b.closedAt,dir):k=='default'?b.urgent-a.urgent||idle(b)-idle(a):(dir=='asc'?1:-1)*String(value(a,k)).localeCompare(String(value(b,k)),undefined,{numeric:true,sensitivity:'base'}))
 visibleTasks=rows
 $('count').textContent=rows.length
-let c=archive&&!db.columns.includes('idle')?[...db.columns,'idle']:db.columns,w=c.map(a=>archive&&a==='idle'?(db.width.closedAt||172):db.width[a]||[141,104,135,152,145,108,86][cols.indexOf(a)]||145)
+let c=archive&&!db.columns.includes('idle')?[...db.columns,'idle']:db.columns,w=c.map(a=>archive&&a==='idle'?(db.width.closedAt||172):db.width[a]||[130,90,200,210,210,88,72][cols.indexOf(a)]||145)
 $('box').innerHTML='<table style="min-width:'+(w.reduce((a,b)=>a+b,0)+37)+'px"><colgroup>'+w.map(n=>'<col style="width:'+n+'px">').join('')+'<col style="width:37px"></colgroup><thead><tr>'+c.map((a,j)=>'<th onclick="order(\''+a+'\')">'+names[a]+((k==a||k=='default'&&a=='idle')?(dir=='asc'?' ↑':i('down')):'')+'<span class=grip onpointerdown="resize(event,'+j+')" onclick="event.stopPropagation()"></span></th>').join('')+'<th></th></tr></thead><tbody>'+rows.map(t=>'<tr tabindex="0" class="'+(!archive&&t.urgent?'urgent':'')+'" onclick="edit(\''+t.id+'\')" onkeydown="if(event.key===\'Enter\'&&event.target===this)this.click()">'+c.map(a=>'<td data-field="'+a+'">'+cell(t,a)+'</td>').join('')+'<td style="padding:0">'+button('more','Task actions',"event.stopPropagation();menu('"+t.id+"')")+'</td></tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="text-align:center;padding:30px">No matching tasks</p>')
 $('box').querySelectorAll('th:not(:last-child)').forEach((th,j)=>{
 let active=k===c[j]||k==='default'&&c[j]==='idle'
-th.tabIndex=0;th.title='Sort by '+names[c[j]]
+th.dataset.field=c[j];th.tabIndex=0;th.title='Sort by '+names[c[j]]
 th.setAttribute('aria-sort',active?(dir==='asc'?'ascending':'descending'):'none')
 th.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();order(c[j]);$('box').querySelectorAll('th')[j].focus()}}
 })
@@ -107,15 +107,26 @@ $('sortDirection').value=k===field&&direction?direction:dates||numbers?'desc':'a
 directions();$('sortField').onchange=directions
 $('applySort').onclick=()=>{let k=$('sortField').value;setSort(k=='default'?k:k+':'+$('sortDirection').value);closeDlg()}
 }
+function rowDensity(){
+ return ['Compact','Standard','Comfortable'].includes(db.density)?db.density:db.roomy?'Comfortable':'Standard'
+}
 function view(){
  const panel=$('dlg'),scroll=panel.open?panel.scrollTop:0
  const order=[...db.columns,...cols.filter(k=>!db.columns.includes(k))]
  show('Table view','<div id="columnSettings"></div><div class="row foot"><button id="resetCols">Reset columns</button><div class="grow"></div><button class="primary" onclick="closeDlg()">Done</button></div>')
  const host=$('columnSettings')
  const space=document.createElement('label')
- space.innerHTML= '<input type="checkbox"> Roomier rows'
- const roomy=space.firstChild;roomy.checked=!!db.roomy
- roomy.onchange=()=>{db.roomy=roomy.checked;save()}
+ space.textContent='Row density'
+ const density=document.createElement('select')
+ density.id='density'
+ for(const [name,lines] of [['Compact',1],['Standard',2],['Comfortable',4]]){
+  const option=document.createElement('option')
+  option.value=name;option.textContent=name+' · '+lines+(lines===1?' line':' lines')
+  density.append(option)
+ }
+ density.value=rowDensity()
+ density.onchange=()=>{db.density=density.value;db.roomy=db.density==='Comfortable';save()}
+ space.append(density)
  host.append(space)
  for(const k of order){
   if(!cols.includes(k))continue
@@ -134,7 +145,7 @@ function view(){
   }
   host.append(row)
  }
- $('resetCols').onclick=()=>{db.columns=[...base];db.width={};db.roomy=false;save();view()}
+ $('resetCols').onclick=()=>{db.columns=[...base];db.width={};db.density="Standard";db.roomy=false;save();view()}
  panel.scrollTop=scroll
 }
 function move(j){let c=db.columns;c.splice(j-1,0,...c.splice(j,1));save();view()}
@@ -244,7 +255,7 @@ async function rfPanel(id){
   t.confirmed=at;closeDlg();save('RF marked updated')
  }
 }
-function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Devices</button></div><p>JSON includes tasks, to-dos and links. Export Markdown separately in Notes.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
+function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Devices</button></div><p><button onclick="resetTabOrder()">Reset tab order</button></p><p>JSON includes tasks, to-dos and links. Export Markdown separately in Notes.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
 function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
 async function restore(){try{let b=JSON.parse(await $('file').files[0].text());if(!Array.isArray(b.columns)||!b.columns.length||!b.tasks.every(t=>/^[\da-f-]+$/.test(t.id)&&typeof t.id=='string'&&Array.isArray(t.history)&&[t,...t.history].every(r=>statuses.includes(r.status)&&rfTypes.includes(r.rf)&&Array.isArray(r.parts)&&typeof r.requester=='string'&&typeof r.opened=='string'&&typeof r.updated=='string'&&[r.updated,r.opened,r.confirmed].every(x=>typeof x=='string'&&(!x||/^\d{4}-\d\d-\d\d(T[0-9:.]+Z)?$/.test(x)))))||!b.columns.every(k=>cols.includes(k))||!Object.values(b.width).every(Number.isFinite)||typeof b.sort!='string'||!Array.isArray(b.saved))throw Error();if(b.todoBackup){
  function valid(items){return Array.isArray(items)&&items.every(v=>typeof v.text==='string'&&typeof v.id==='string'&&valid(v.children))}
