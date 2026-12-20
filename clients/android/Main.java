@@ -20,7 +20,7 @@ public class Main extends Activity {
   final EditText field=new EditText(this);field.setHint("https://tasks.example.com");field.setSingleLine(true);
   new AlertDialog.Builder(this).setTitle("Your Antlered Task server").setView(field).setMessage("Enter your own trusted HTTPS server address.").setPositiveButton("Connect",(d,i)->{
    String url=field.getText().toString().trim().replaceFirst("/$","");
-   if(!url.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?")){setup();return;}
+   if(!url.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?")){Toast.makeText(this,"Use https:// followed by the server name",Toast.LENGTH_LONG).show();setup();return;}
    origin=url;getPreferences(0).edit().putString("server",url).apply();open();
   }).setOnCancelListener(d->finish()).show();
  }
@@ -86,6 +86,9 @@ public class Main extends Activity {
  protected void onPause(){super.onPause();CookieManager.getInstance().flush();}
  public void onBackPressed(){
   if(browser==null){finish();return;}
+  browser.evaluateJavascript("Boolean(window.antleredBack && window.antleredBack())",value->{if(!"true".equals(value))showExitMenu();});
+ }
+ void showExitMenu(){
   new AlertDialog.Builder(this).setTitle("Antlered Task").setItems(new String[]{"Return to Antlered Task","Change server","Close"},(d,i)->{if(i==1){getPreferences(0).edit().clear().commit();finish();}if(i==2)finish();}).show();
  }
 }

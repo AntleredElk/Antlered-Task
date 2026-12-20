@@ -21,7 +21,7 @@ function taskComments(t){
  function persist(){
   // Undo of an older task action must never roll back later comments.
   const old=previous?.tasks?.find(x=>x.id===t.id)
-  if(old)old.comments=structuredClone(posts())
+  if(old)old.comments=structuredClone(posts());else previous=null
   queueWorkspace();render();draw()
  }
  publish.onclick=()=>{

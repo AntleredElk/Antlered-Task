@@ -14,7 +14,13 @@ function blend(base,local,remote,path='',problems=[],preferLocal=true){
   }
   return Object.fromEntries(entries)
  }
- if(parts.every(Array.isArray)&&parts.every(a=>a.every(i=>i&&typeof i.id==='string'))){
+ // A snapshot inherits its parent's ID. Never index history by that ID.
+ // Choose a whole ordered timeline when both branches changed it.
+ if(path.endsWith('/history') && parts.every(Array.isArray)){
+  problems.push({path,local,remote})
+  return preferLocal?local:remote
+ }
+ if(parts.every(Array.isArray)&&parts.every(a=>new Set(a.map(i=>i?.id)).size===a.length)&&parts.every(a=>a.every(i=>i&&typeof i.id==='string'))){
   const [a,b,c]=parts.map(list=>Object.fromEntries(list.map(i=>[i.id,i])))
   return Object.values(blend(a,b,c,path,problems,preferLocal))
  }

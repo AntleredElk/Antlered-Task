@@ -18,6 +18,8 @@ function before(snapshot=checkpoint()){replicaApp.stampChecks?.();previous=snaps
 async function undo(){
  if(!previous)return
  if(previous.after!==relationState()){notify('Links or to-dos have changed since this action.');return}
+ const oldIds=new Set(previous.tasks.map(t=>t.id)),affected=db.tasks.filter(t=>!oldIds.has(t.id))
+ if(affected.length>1&&!await relayDialog({title:'Undo import?',message:'Remove '+affected.length+' added tasks?',accept:'Undo import',danger:true}))return
  const prior=new Map(todos().map(v=>[v.id,v.done])),items=todoState.items
  todoState.items=previous.items
  try{await pushChecks(prior)}catch(e){todoState.items=items;await relayNotice('Couldn’t undo the change',e.message);return}
@@ -38,7 +40,7 @@ if(k=='age')return age(t.opened)+'d'
 if(k=='updated')return stamp(t.updated)
 return '<div class=clip title="'+esc(k=='parts'?t.parts.join(', '):t[k])+'">'+(k=='request'&&!archive&&t.samples?'<span title="Samples outstanding" class=pkg>'+i('pkg')+'</span> ':'')+esc(k=='parts'?t.parts.join(', '):t[k]||'—')+'</div>'}
 function value(t,k){return k=='idle'?idle(t):k=='age'?age(t.opened):String(t[k])}
-let visibleTasks=[],archiveSort='default'
+let inlineDraft=null;let visibleTasks=[],archiveSort='default'
 const currentSort=()=>archive?archiveSort:db.sort
 function setSort(v){if(archive){archiveSort=v;render()}else{db.sort=v;save()}}
 function completionTime(s){
@@ -50,11 +52,14 @@ function byTime(a,b,dir){
  return (Date.parse(a)-Date.parse(b))*(dir==='asc'?1:-1)
 }
 function render(){
+ const editor=$('box').querySelector('td textarea')
+ if(editor?.isConnected&&editor.changed){inlineDraft={id:editor.ownerId,k:editor.field,value:editor.value}}
+
 names.idle=archive?'Closed':'Inactive'
 document.body.classList.toggle('dark',localMode());document.body.classList.toggle('roomy',rowDensity()==='Comfortable');document.body.dataset.density=rowDensity()
 $('nav').innerHTML=['Tasks','Archive'].map((a,j)=>'<button class="'+(!todoOpen&&!notesOpen&&archive==!!j?'on':'')+'" onclick="page('+!!j+')">'+i(j?'archive':'tasks')+a+'</button>').join('') + '<button class="'+(notesOpen?'on':'')+'" onclick="openNotes()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h14v13l-5 5H5zM14 21v-5h5M8 8h8M8 12h5"/></svg>Notes</button><button class="'+(todoOpen?'on':'')+'" onclick="openTodo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg>To-do</button>'
 vaultHeader()
-$('actions').innerHTML=(previous&&!todoOpen?button('undo','Undo','undo()'):'')+button(localMode()?'sun':'moon','Switch theme','dark()')+button('gear','Settings and data','settings()')
+$('actions').innerHTML=(previous&&!todoOpen?button('undo',previous.tasks.length<db.tasks.length?'Undo addition of '+(db.tasks.length-previous.tasks.length)+' task(s)':'Undo last task change','undo()'):'')+button(localMode()?'sun':'moon','Switch theme','dark()')+button('gear','Settings and data','settings()')
 $('heading').textContent=archive?'Archive':'Active tasks'
 let f=Object.values(filter).filter(Boolean).length,query=$('q').value.trim().toLowerCase()
 $('buttons').innerHTML=(f?'<button onclick="filter={};render()">Clear ×</button>':'')+['Filter','Sort','View'].map((a,j)=>'<button onclick="'+['filters','sorting','view'][j]+'()">'+i(a.toLowerCase())+a+(j==0&&f?' ('+f+')':'')+'</button>').join('')
@@ -63,8 +68,8 @@ let [k,dir]=currentSort().split(':')
 rows.sort((a,b)=>archive&&(k==='default'||k==='idle')?byTime(a.closedAt,b.closedAt,dir):k=='default'?b.urgent-a.urgent||idle(b)-idle(a):(dir=='asc'?1:-1)*String(value(a,k)).localeCompare(String(value(b,k)),undefined,{numeric:true,sensitivity:'base'}))
 visibleTasks=rows
 $('count').textContent=rows.length
-let c=archive&&!db.columns.includes('idle')?[...db.columns,'idle']:db.columns,w=c.map(a=>archive&&a==='idle'?(db.width.closedAt||172):db.width[a]||[130,90,200,210,210,88,72][cols.indexOf(a)]||145)
-$('box').innerHTML='<table style="min-width:'+(w.reduce((a,b)=>a+b,0)+37)+'px"><colgroup>'+w.map(n=>'<col style="width:'+n+'px">').join('')+'<col style="width:37px"></colgroup><thead><tr>'+c.map((a,j)=>'<th onclick="order(\''+a+'\')">'+names[a]+((k==a||k=='default'&&a=='idle')?(dir=='asc'?' ↑':i('down')):'')+'<span class=grip onpointerdown="resize(event,'+j+')" onclick="event.stopPropagation()"></span></th>').join('')+'<th></th></tr></thead><tbody>'+rows.map(t=>'<tr tabindex="0" class="'+(!archive&&t.urgent?'urgent':'')+'" onclick="edit(\''+t.id+'\')" onkeydown="if(event.key===\'Enter\'&&event.target===this)this.click()">'+c.map(a=>'<td data-field="'+a+'">'+cell(t,a)+'</td>').join('')+'<td style="padding:0">'+button('more','Task actions',"event.stopPropagation();menu('"+t.id+"')")+'</td></tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="text-align:center;padding:30px">No matching tasks</p>')
+let c=archive&&!db.columns.includes('idle')?[...db.columns,'idle']:db.columns,w=c.map(a=>a==='status'?Math.max(132,db.width.status||0):archive&&a==='idle'?(db.width.closedAt||172):db.width[a]||[130,90,200,210,210,88,72][cols.indexOf(a)]||145)
+$('box').innerHTML='<table style="min-width:'+(w.reduce((a,b)=>a+b,0)+37)+'px"><colgroup>'+w.map(n=>'<col style="width:'+n+'px">').join('')+'<col style="width:37px"></colgroup><thead><tr>'+c.map((a,j)=>'<th onclick="order(\''+a+'\')">'+names[a]+((k==a||k=='default'&&a=='idle')?(dir=='asc'?' ↑':i('down')):'')+'<span class=grip onpointerdown="resize(event,'+j+')" onclick="event.stopPropagation()"></span></th>').join('')+'<th></th></tr></thead><tbody>'+rows.map(t=>'<tr data-task-id="'+t.id+'" tabindex="0" class="'+(!archive&&t.urgent?'urgent':'')+'" onclick="edit(\''+t.id+'\')" onkeydown="if(event.key===\'Enter\'&&event.target===this)this.click()">'+c.map(a=>'<td data-field="'+a+'">'+cell(t,a)+'</td>').join('')+'<td style="padding:0">'+button('more','Task actions',"event.stopPropagation();menu('"+t.id+"')")+'</td></tr>').join('')+'</tbody></table>'+(rows.length?'':'<p style="text-align:center;padding:30px">No matching tasks</p>')
 $('box').querySelectorAll('th:not(:last-child)').forEach((th,j)=>{
 let active=k===c[j]||k==='default'&&c[j]==='idle'
 th.dataset.field=c[j];th.tabIndex=0;th.title='Sort by '+names[c[j]]
@@ -72,6 +77,15 @@ th.setAttribute('aria-sort',active?(dir==='asc'?'ascending':'descending'):'none'
 th.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();order(c[j]);$('box').querySelectorAll('th')[j].focus()}}
 })
 window.renderArchive?.()
+if(inlineDraft){
+ const {id,k,value}=inlineDraft
+ const cell=[...$('box').querySelectorAll('td[data-field]')].find(c=>c.dataset.field===k&&c.parentElement.dataset.taskId===id)
+ if(cell){
+  inlineDraft=null
+  cell.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))
+  if(cell.firstChild?.tagName==='TEXTAREA'){cell.firstChild.value=value;cell.firstChild.changed=true}
+ }else notify('Inline draft kept · return to its row to save')
+}
 }
 function resize(e,j){e.preventDefault();let start=e.clientX,w=e.target.parentElement.offsetWidth;document.onpointermove=m=>{db.width[archive&&(!db.columns[j]||db.columns[j]==='idle')?'closedAt':db.columns[j]]=Math.max(92,w+m.clientX-start);render()};document.onpointerup=()=>{document.onpointermove=null;document.onpointerup=null;save()}}
 function order(k){setSort(k+':'+(currentSort()==k+':asc'?'desc':'asc'))}
@@ -84,7 +98,7 @@ async function cancelPanel(){
 $('dlg').oncancel=e=>{e.preventDefault();cancelPanel()}
 function show(title,html,small=true){let d=$('dlg');d.dataset.changed='no';d.oninput=null;d.className=small?'compact':'';d.innerHTML='<div class="row top"><h2 class=grow>'+esc(title)+'</h2>'+button('close','Close','cancelPanel()')+'</div>'+html;if(!d.open)d.showModal();d.scrollTop=0}
 const select=(k,title,options,val)=>'<label>'+title+'<select id="'+k+'">'+options.map(o=>'<option '+(o===val?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select></label>',check=(k,label,val)=>'<label><input id="'+k+'" type=checkbox '+(val?'checked':'')+'> '+label+'</label>',unique=k=>[...new Set(all().map(t=>t[k]).filter(Boolean))].sort()
-function filters(){show('Filter tasks',select('status','Status',['',...statuses.slice(archive?3:0,archive?5:3)],filter.status)+['requester','supplier'].map(k=>select(k,names[k],['',...unique(k)],filter[k])).join('')+check('urgent','Urgent',filter.urgent)+check('samples','Samples outstanding',filter.samples)+check('pending','RF pending',filter.pending)+'<div class=row><button class=primary onclick="apply()">Apply filters</button><button onclick="apply(true)">Save filter</button></div>'+db.saved.map((s,j)=>'<div class=row><button class=grow onclick="filter=db.saved['+j+'].filter;render();closeDlg()">'+esc(s.name)+'</button>'+button('close','Remove','db.saved.splice('+j+',1);save();filters()')+'</div>').join(''))}
+function filters(){show('Filter tasks',select('status','Status',['',...statuses.slice(archive?3:0,archive?5:3)],filter.status)+['requester','supplier'].map(k=>select(k,names[k],['',...unique(k)],filter[k])).join('')+check('urgent','Urgent',filter.urgent)+check('samples','Samples outstanding',filter.samples)+check('pending','RF pending',filter.pending)+'<div class=row><button class=primary onclick="apply()">Apply filters</button><button onclick="apply(true)">Save filter</button></div>'+db.saved.map((s,j)=>s.filter.status&&closed(s.filter)!==archive?'':'<div class=row><button class=grow onclick="filter=db.saved['+j+'].filter;render();closeDlg()">'+esc(s.name)+'</button>'+button('close','Remove','db.saved.splice('+j+',1);save();filters()')+'</div>').join(''))}
 async function apply(store){const selected={};for(let k of ['status','requester','supplier','urgent','samples','pending'])selected[k]=$(k).type=='checkbox'?$(k).checked:$(k).value;if(store){const name=await relayDialog({title:'Save filter',field:'Filter name',accept:'Save filter',icon:'filter'});if(!name)return
  const match=db.saved.find(x=>x.name.toLowerCase()===name.toLowerCase())
  if(match){
@@ -150,7 +164,8 @@ function view(){
 }
 function move(j){let c=db.columns;c.splice(j-1,0,...c.splice(j,1));save();view()}
 function toggleCol(k){let c=db.columns;if(!c.includes(k))c.push(k);else if(c.length>1)c.splice(c.indexOf(k),1);save();view()}
-const snap=({history,comments,...fields})=>structuredClone(fields)
+function recordClosure(t,status,at){(t.lifecycle??=[]).push({status,at})}
+const snap=({history,comments,lifecycle,...fields})=>structuredClone(fields)
 function edit(id,duplicate=false,origin=null){
 let t=task(id)||{requester:'',supplier:'',customer:'',request:'',action:'',next:'',status:'To do',parts:[],rf:'None',history:[]}
 if(duplicate){id=null;t={...t,history:[],action:'',next:'',status:'To do',urgent:false,samples:false,rf:'None'}}
@@ -160,7 +175,7 @@ show(id?t.requester+' · '+t.supplier:duplicate?'Duplicate task':'New task',
 (id?'<small>Opened '+stamp(t.opened)+' &nbsp; · &nbsp; '+(t.updated?'Updated '+stamp(t.updated):'No updates')+'</small> '+badge(t):'')+
 '<div class=grid>'+field('requester','Requester',true)+field('supplier','Supplier',true)+field('customer','End customer (optional)',true)+select('status','Status',statuses,t.status)+'</div>'+['request','action','next'].map(area).join('')+
 '<label>Part numbers<input id=parts placeholder="Paste numbers separated by spaces or commas" value="'+esc(t.parts.join(', '))+'"></label><div id=tags class="row wrap"></div><div class="grid flagGrid">'+select('rf','RepFabric',rfTypes,t.rf)+'<div class=flagChoices><small>Flags</small>'+check('urgent','Urgent',t.urgent)+check('samples','Samples outstanding',t.samples)+'</div></div>'+
-(id?'<details id="posts" class="taskSection"><summary>Comments (<span id="postCount"></span>)</summary><div class="postEntry"><textarea rows="1" aria-label="Comment" id="postText" placeholder="Write a comment…"></textarea><button id="postStop" hidden>Cancel</button><button class="primary" title="Ctrl or ⌘ + Enter" id="postSave">Post</button></div><div id="postList"></div></details><details class="taskSection" id="taskHistory"><summary>Activity history ('+(t.history.length+1)+')</summary>'+[t,...t.history.slice().reverse()].map((r,j)=>'<details '+(!j?'open':'')+'><summary>'+stamp(r.updated||r.opened)+(j?'':' · Current')+' &nbsp; '+pill(r.status)+'</summary><p>'+esc([r.requester,r.supplier,r.customer,r.request].filter(Boolean).join(' · '))+'</p><p><b>Action taken</b>  '+esc(r.action||'—')+'</p><p><b>Next steps</b>  '+esc(r.next||'—')+'</p><small>'+esc([...r.parts,r.urgent?'Urgent':'',r.samples?'Samples outstanding':'',r.rf!='None'?'RF '+r.rf:''].filter(Boolean).join(' · '))+'</small></details>').join('')+(t.history.length?'<button class="danger plain" id=rollback>Delete latest update</button>':'')+'</details>':'')+
+(id?'<details id="posts" class="taskSection"><summary>Comments (<span id="postCount"></span>)</summary><div class="postEntry"><textarea rows="1" aria-label="Comment" id="postText" placeholder="Write a comment…"></textarea><button id="postStop" hidden>Cancel</button><button class="primary" title="Ctrl or ⌘ + Enter" id="postSave">Post</button></div><div id="postList"></div></details><details class="taskSection" id="taskHistory"><summary>Activity history ('+(t.history.length+1)+')</summary>'+(t.lifecycle||[]).slice().reverse().map(v=>'<p><small>'+esc(stamp(v.at))+' · '+esc(v.status==='To do'?'Reopened':v.status)+'</small></p>').join('')+[t,...t.history.slice().reverse()].map((r,j)=>'<details '+(!j?'open':'')+'><summary>'+stamp(r.updated||r.opened)+(j?'':' · Current')+' &nbsp; '+pill(r.status)+'</summary><p>'+esc([r.requester,r.supplier,r.customer,r.request].filter(Boolean).join(' · '))+'</p><p><b>Action taken</b>  '+esc(r.action||'—')+'</p><p><b>Next steps</b>  '+esc(r.next||'—')+'</p><small>'+esc([...r.parts,r.urgent?'Urgent':'',r.samples?'Samples outstanding':'',r.rf!='None'?'RF '+r.rf:''].filter(Boolean).join(' · '))+'</small></details>').join('')+(t.history.length?'<button class="danger plain" id=rollback>Delete latest update</button>':'')+'</details>':'')+
 '<div class="row foot"><button class=plain onclick="cancelPanel()">Cancel</button><div class=grow></div>'+(id?'<button id=correct title="Keep the current date and history">Save edit</button>':'')+'<button id=update class=primary>'+(id?'Log update':'Create task')+'</button></div>',false)
 taskLinks(id?t:{},origin)
 if(id)taskComments(t)
@@ -186,12 +201,15 @@ if(former&&former.to===t.rf&&rfTypes.includes(former.from)){
  $('rf').onchange=()=>{back.disabled=false;back.textContent='Restore RF · '+former.from}
 }
 let parts=()=>[...new Set($('parts').value.split(/[\s,;]+/).filter(Boolean))]
-function tags(){$('tags').replaceChildren();for(let p of parts()){let b=document.createElement('button');b.textContent=p;b.title='Copy part number';b.onclick=async()=>{await navigator.clipboard.writeText(p);b.textContent='Copied';setTimeout(()=>b.textContent=p,900)};$('tags').append(b);let x=document.createElement('button');x.className='plain';x.textContent='×';x.onclick=()=>{$('parts').value=parts().filter(a=>a!==p).join(', ');tags()};$('tags').append(x)}}
+function tags(){$('tags').replaceChildren();for(let p of parts()){let b=document.createElement('button');b.textContent=p;b.title='Copy part number';b.onclick=async()=>{try{await navigator.clipboard.writeText(p)}catch{
+ const input=$('parts'),at=input.value.indexOf(p);input.focus();input.setSelectionRange(at,at+p.length);notify('Part selected · use Copy or Ctrl/Cmd+C');return
+ }b.textContent='Copied';setTimeout(()=>b.textContent=p,900)};$('tags').append(b);let x=document.createElement('button');x.className='plain';x.textContent='×';x.onclick=()=>{$('parts').value=parts().filter(a=>a!==p).join(', ');tags()};$('tags').append(x)}}
 $('parts').oninput=tags;$('parts').onpaste=e=>{e.preventDefault();$('parts').setRangeText(e.clipboardData.getData('text').replace(/\s+/g,', '));tags()};tags()
 if($('rollback'))$('rollback').onclick=async()=>{
  if(pendingComment()&&!await dropDraft())return
- if(!await relayDialog({title:'Delete latest update?',detail:t.requester+' · '+t.request,icon:'undo',danger:true,message:'Restore the previous task fields. Completed to-dos stay checked.',accept:'Delete update'}))return
- before();delete t.closedAt;Object.assign(t,t.history.pop());setStep(t,null);closeDlg();save('Update removed')
+ const follow=stepFor(t),decision=await relayDialog({title:'Delete latest update?',detail:t.requester+' · '+t.request,icon:'undo',danger:true,message:'Restore the previous task fields. Completed to-dos stay checked.'+(follow?' Keep the follow-up linked as an ordinary to-do, or detach it. Its text stays in To-do.':''),alternate:follow?'Delete & detach':null,accept:'Delete update'})
+ if(!decision)return
+ before();if(decision==='alternate')disconnect(T(t),D(follow));delete t.closedAt;Object.assign(t,t.history.pop());setStep(t,null);closeDlg();save('Update removed')
 }
 async function commit(log){
  if(pendingComment()){$('posts').open=true;$('postText').focus();notify('Post or clear your comment first');return}
@@ -214,14 +232,48 @@ if(t.rf!==changes.rf){
  t.confirmed=restored?former.confirmed:''
  if(db.rfUndo)delete db.rfUndo[t.id]
 }
+if(id&&closed(changes)!==closed(t))recordClosure(t,changes.status,now)
 if(closed(changes)&&!closed(t)){t.closedAt=now}
 if(!closed(changes))delete t.closedAt
 Object.assign(t,changes);afterTask(t,origin);before(snapshot);closeDlg();if(notesOpen){updateNoteTools();bindReader()}if(!id){archive=closed(t);filter={};$('q').value=''}save(!id?'Task created':log?'Update logged':'Edit saved · Activity date unchanged')
 }
 $('update').onclick=()=>commit(true);if(id)$('correct').onclick=()=>commit(false)
 }
-function menu(id){let t=task(id);show(t.requester,'<div class=menu>'+['Open task',closed(t)?'':'Duplicate task',t.urgent?'Clear urgency':'Mark urgent',t.samples?'Clear samples':'Mark samples outstanding',closed(t)?'Reopen task':'Complete task'].map((s,j)=>!s?'':'<button onclick="act(\''+id+'\','+j+')">'+s+'</button>').join('')+'</div>')}
-async function act(id,j){if(j<2)return edit(id,j==1);let t=task(id),snapshot=checkpoint();if(j==4&&!closed(t)&&!await finishSteps(t,{...t,status:'Completed'},false))return;before(snapshot);if(j==2)t.urgent=!t.urgent;if(j==3)t.samples=!t.samples;if(j==4){t.history.push(snap(t));t.updated=date();t.status=closed(t)?'To do':'Completed';if(closed(t)){t.closedAt=t.updated}else delete t.closedAt}closeDlg();save('Task saved')}
+async function trashTask(t){
+ if(inlineDraft?.id===t?.id||$('box').querySelector('textarea')?.changed)return notify('Finish your inline edit first');if(!t||!await relayDialog({title:'Move task to trash?',detail:t.request,message:'Linked notes and to-dos stay in place. Restore from Settings → Trash.',accept:'Move to trash',danger:true}))return
+ previous=null
+ const key=T(t),edges=adjacent(key),step=graph().steps?.[key]
+ ;(db.taskTrash??=[]).push({id:t.id,task:t,edges,step,at:date()})
+ for(const other of edges)disconnect(key,other)
+ db.tasks=all().filter(v=>v!==t)
+ closeDlg();save('Moved to trash')
+}
+function trashList(){
+ show('Trash','<div id="bin"></div>')
+ const box=$('bin')
+ for(const entry of db.taskTrash||[]){
+  const t=entry.task
+  const row=document.createElement('p');row.textContent=t.requester+' · '+t.request+' '
+  row.append(actionButton('Restore task',()=>{
+   if(task(t.id))return notify('Task already exists')
+   db.tasks.push(t)
+   for(const other of entry.edges)if(other.startsWith('note:')||other.startsWith('demo:')||getTodo(other)||getTask(other))connect(T(t),other)
+   if(entry.step&&getTodo(entry.step))setStep(t,getTodo(entry.step))
+   db.taskTrash=db.taskTrash.filter(x=>x!==entry);previous=null;save('Task restored');trashList()
+  }));box.append(row)
+ }
+ for(const entry of db.bookTrash||[]){
+  const row=document.createElement('p');row.textContent=entry.name+' '
+  row.append(actionButton('Restore notes',async()=>{
+   db.bookTrash=db.bookTrash.filter(x=>x!==entry)
+   db.notebooks=[...new Set([...(db.notebooks||[]),...(entry.removed||[])])]
+   bookOptions();if(notesOpen)await reloadNotes();save('Notes restored');trashList()
+  }));box.append(row)
+ }
+ if(!box.children.length)box.textContent='Trash is empty'
+}
+function menu(id){let t=task(id);show(t.requester,'<div class=menu>'+['Open task',closed(t)?'':'Duplicate task',t.urgent?'Clear urgency':'Mark urgent',t.samples?'Clear samples':'Mark samples outstanding',closed(t)?'Reopen task':'Complete task','Move to trash'].map((s,j)=>!s?'':'<button onclick="act(\''+id+'\','+j+')">'+s+'</button>').join('')+'</div>')}
+async function act(id,j){if(j===5)return trashTask(task(id));if(j<2)return edit(id,j==1);let t=task(id),snapshot=checkpoint();if(j==4&&!closed(t)&&!await finishSteps(t,{...t,status:'Completed'},false))return;before(snapshot);if(j==2)t.urgent=!t.urgent;if(j==3)t.samples=!t.samples;if(j==4){t.history.push(snap(t));t.updated=date();t.status=closed(t)?'To do':'Completed';recordClosure(t,t.status,t.updated);if(closed(t)){t.closedAt=t.updated}else delete t.closedAt}closeDlg();save('Task saved')}
 async function rfPanel(id){
  const t=task(id)
  if(!t||t.rf==='None')return
@@ -233,7 +285,7 @@ async function rfPanel(id){
  show('RepFabric · '+t.rf,
   '<p class="rfContext">'+esc(t.requester+' · '+t.request)+'</p>'+
   (t.confirmed?'<div class="rfState"><span>'+i('check')+' Last confirmed '+esc(stamp(t.confirmed))+'</span><button id=undoRF class=plain>'+i('undo')+(canUndo?'Undo confirmation':'Mark pending')+'</button></div>':'')+
-  (list.length?'<label>Pending comments<textarea id=comment>'+esc(comments)+'</textarea></label>':'')+
+  (list.length?'<label>Pending activity · private comments excluded<textarea id=comment>'+esc(comments)+'</textarea></label>':'')+
   '<div class="row wrap rfActions"><button id=returnTask class=plain>Open task</button>'+
   (list.length?'<button id=copy>Copy comments</button><button class=primary id=confirmRF>Mark RF updated</button>':'')+'</div>')
  $('returnTask').onclick=()=>edit(id)
@@ -255,20 +307,28 @@ async function rfPanel(id){
   t.confirmed=at;closeDlg();save('RF marked updated')
  }
 }
-function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Devices</button></div><p><button onclick="resetTabOrder()">Reset tab order</button></p><p>JSON includes tasks, to-dos and links. Export Markdown separately in Notes.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
-function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
+function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Devices</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
+function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState,vaultNotes:initialRelay.notes},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
 async function restore(){try{let b=JSON.parse(await $('file').files[0].text());if(!Array.isArray(b.columns)||!b.columns.length||!b.tasks.every(t=>/^[\da-f-]+$/.test(t.id)&&typeof t.id=='string'&&Array.isArray(t.history)&&[t,...t.history].every(r=>statuses.includes(r.status)&&rfTypes.includes(r.rf)&&Array.isArray(r.parts)&&typeof r.requester=='string'&&typeof r.opened=='string'&&typeof r.updated=='string'&&[r.updated,r.opened,r.confirmed].every(x=>typeof x=='string'&&(!x||/^\d{4}-\d\d-\d\d(T[0-9:.]+Z)?$/.test(x)))))||!b.columns.every(k=>cols.includes(k))||!Object.values(b.width).every(Number.isFinite)||typeof b.sort!='string'||!Array.isArray(b.saved))throw Error();if(b.todoBackup){
  function valid(items){return Array.isArray(items)&&items.every(v=>typeof v.text==='string'&&typeof v.id==='string'&&valid(v.children))}
  if(!valid(b.todoBackup.items))throw Error()
 }
 if(b.connections&&(!Array.isArray(b.connections.edges)||!b.connections.edges.every(e=>Array.isArray(e)&&e.length===2&&e.every(x=>typeof x==='string'))||!b.connections.labels||!Object.values(b.connections.labels).every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'))))throw Error()
-if(await relayDialog({title:'Restore backup?',icon:'undo',danger:true,accept:'Restore backup',message:b.todoBackup?'Replace tasks, to-dos, links and preferences? Notes stay separate.':'Replace tasks and preferences? Existing links and to-dos will be kept.'})){
+if(b.vaultNotes){
+ if(!b.todoBackup||typeof b.vaultNotes!=='object'||Array.isArray(b.vaultNotes))throw Error()
+ for(const [path,n] of Object.entries(b.vaultNotes)){
+  if(!validPath(path)||typeof n.text!=='string'||!Array.isArray(n.needs))throw Error()
+ }
+ if(Object.keys(initialRelay.notes).some(path=>!Object.hasOwn(b.vaultNotes,path)))return relayNotice('Use an empty vault','This vault contains other notes. Restore into a new vault to keep them safe.')
+}
+if(await relayDialog({title:'Restore backup?',icon:'undo',danger:true,accept:'Restore backup',message:b.vaultNotes?'Replace the contents of this vault including notes and links? Export the current vault first.':b.todoBackup?'Replace tasks, to-dos, links and preferences? Notes stay separate.':'Replace tasks and preferences? Existing links and to-dos will be kept.'})){
+ if(b.vaultNotes){Object.assign(initialRelay.notes,b.vaultNotes);delete b.vaultNotes}
  if(b.todoBackup){todoState=b.todoBackup;removed=null;delete b.todoBackup;saveTodos()}else b.connections??=db.connections
- db=b;previous=null;closeDlg();page(false);save('Restored')}}catch{await relayNotice('Couldn’t restore backup','Choose a valid Antlered Task JSON backup.')}}
+ db=b;previous=null;closeDlg();bookOptions();if(notesOpen)await reloadNotes();if(todoOpen)drawTodos();$('atlas')?.refreshData?.();save('Restored')}}catch{await relayNotice('Couldn’t restore backup','Choose a valid Antlered Task JSON backup.')}}
 $('q').oninput=render;$('search').insertAdjacentHTML('afterbegin',i('search'))
 document.onkeydown=e=>{if(!$('atlas')&&!notesOpen&&!todoOpen&&e.key=='/'&&!document.querySelector('dialog[open]')&&document.activeElement.tagName!='INPUT'){e.preventDefault();$('q').focus()}}
 $('box').addEventListener('click',e=>{let cell=e.target.closest('td[data-field]');if(e.target.tagName=='TEXTAREA')return;if(!cell||e.target.closest('button,textarea')||!['action','request','next'].includes(cell.dataset.field))return;e.stopPropagation();if(e.detail==1)cell.timer=setTimeout(()=>cell.parentElement.click(),300);else clearTimeout(cell.timer)},true)
-$('box').ondblclick=e=>{let c=e.target.closest('td[data-field]');if(e.target.closest('textarea,button')||!c||!['action','request','next'].includes(c.dataset.field))return;clearTimeout(c.timer);let t=task(c.parentElement.getAttribute('onclick').split("'")[1]),k=c.dataset.field;c.innerHTML='<textarea></textarea><button>Save edit</button>';let input=c.firstChild;input.onclick=e=>e.stopPropagation();input.value=t[k];input.focus();input.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape')render()};c.lastChild.onclick=async e=>{e.stopPropagation();if(k=='request'&&!input.value.trim())return;const snapshot=checkpoint();if(!closed(t)&&k==='next'&&!await offerRename(t,input.value.trim()))return;before(snapshot);t[k]=input.value.trim();save('Edit saved')}}
+$('box').ondblclick=e=>{let c=e.target.closest('td[data-field]');if(e.target.closest('textarea,button')||!c||!['action','request','next'].includes(c.dataset.field))return;clearTimeout(c.timer);if(inlineDraft||$('box').querySelector('textarea')?.changed)return notify('Finish your inline edit first');let t=task(c.parentElement.getAttribute('onclick').split("'")[1]),k=c.dataset.field;c.innerHTML='<textarea></textarea><button>Save edit</button>';let input=c.firstChild;input.onclick=e=>e.stopPropagation();input.value=t[k];input.ownerId=t.id;input.field=k;input.oninput=()=>input.changed=input.value!==t[k];input.focus();input.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape'){input.changed=false;input.value=t[k];render()}};c.lastChild.onclick=async e=>{e.stopPropagation();if(k=='request'&&!input.value.trim())return;const snapshot=checkpoint();if(!closed(t)&&k==='next'&&!await offerRename(t,input.value.trim()))return;before(snapshot);t[k]=input.value.trim();input.changed=false;save('Edit saved')}}
 render()
 
 window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){closeDlg();db=JSON.parse(e.newValue);previous=null;render();notify('Reloaded changes from another tab')}})

@@ -85,6 +85,16 @@ def vault_paths(key):
     if any(path.is_symlink() for path in (home.parent,home,home/'notes',home/'.relay-workspace.json')):raise ValueError('Invalid vault path')
     return home/'.relay-workspace.json',home/'notes'
 def create_vault(payload):
+    if payload.get('action')=='edit':
+        records=vaults()
+        record=next((r for r in records if r['id']==payload.get('id') and not r.get('deleted')),None)
+        name=payload.get('name','').strip()
+        features=payload.get('features')
+        if not record or not 1<=len(name)<=42 or name.casefold() in ['work',*(r['name'].casefold() for r in records if r!=record)]:raise ValueError('Choose a different vault name.')
+        if not isinstance(features,list) or not features or not set(features)<={'tasks','notes','todo','map'}:raise ValueError('Choose a feature.')
+        record.update(name=name,features=features)
+        api.atomic(REGISTRY,json.dumps(records).encode())
+        return record
     if 'action' in payload:
         records=vaults()
         record=next((r for r in records if r['id']==payload.get('id')),None)

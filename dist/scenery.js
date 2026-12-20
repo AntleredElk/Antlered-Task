@@ -68,6 +68,15 @@ function shoreFit(canvas,plate,scene){
  const scale=Math.max(h/src.height,Math.min(w/src.width,h/src.height*(compact?1:lake?1.1:1.03)))
  const width=src.width*scale,top=(h-src.height*scale)/2
  const left=width<=w?(w-width)/2:Math.min(0,Math.max(w-width,w*.26-focus*scale))
+ // Restore the Beta 5 lake composition only where Full would add blurred margins.
+ if(width<w-.5 && lake && scene.size==='Full'){
+  const fit=h/src.height
+  const a=Math.round(515*fit),b=w-Math.round((src.width-1140)*fit)
+  c.drawImage(src,0,0,515,src.height,0,0,a,h)
+  c.drawImage(src,515,0,625,src.height,a,0,b-a,h)
+  c.drawImage(src,1140,0,src.width-1140,src.height,b,0,w-b,h)
+  return {base,scale:fit,left:0,top:0}
+ }
  if(width<w-.5){
   // Ultra-wide screens get softly blended margins behind the intact art.
   c.save()

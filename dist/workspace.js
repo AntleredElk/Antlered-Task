@@ -4,4 +4,4 @@ function queueWorkspace(){
  queued=true
  queueMicrotask(()=>{queued=false;replicaApp.save()})
 }
-addEventListener('beforeunload',e=>{if(writing||queued||writeFailed){e.preventDefault();e.returnValue=true}})
+addEventListener('beforeunload',e=>{if(writing||queued||writeFailed||window.document.querySelector('#box textarea')?.changed||inlineDraft){e.preventDefault();e.returnValue=true}})

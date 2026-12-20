@@ -75,7 +75,7 @@ const replicaApp=(()=>{
   el('atlas')?.refreshData?.()
   bookOptions();if(notesOpen&&!demo)reloadNotes()
  }
- function occupied(){return ready&&(busy||dirty||editing||document.querySelector('#box textarea')||document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable]'))}
+ function occupied(){return ready&&(busy||dirty||editing||inlineDraft||document.querySelector('#box textarea')||document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable]'))}
  async function sync(){
   if(inflight||paused)return
   inflight=true
@@ -263,7 +263,7 @@ const replicaApp=(()=>{
   const d=el('devices')
   if(!navigator.onLine)throw Error('Reconnect to sync and sign out safely.')
   if(!inflight&&Object.values(store.v).some(v=>v.pending))await sync()
-  const blocked=()=>dirty||busy||queued||writing||writeFailed||dirtyDisk||Object.values(store.v).some(v=>v.pending||v.conflict)||
+  const blocked=()=>inlineDraft||dirty||busy||queued||writing||writeFailed||dirtyDisk||Object.values(store.v).some(v=>v.pending||v.conflict)||
     document.querySelector('#box textarea, #dlg[open], .netForm[open]')||[...document.querySelectorAll('#todos form input')].some(i=>i.value.trim())
   if(blocked())throw Error('Finish drafts, sync changes and resolve any conflicts before signing out.')
   if(!await relayDialog({title:'Sign out?',message:'This clears the offline copy for every vault on this device. Your synced data stays on the server.',accept:'Sign out',danger:true}))return

@@ -2,7 +2,7 @@
 const normal=s=>s.trim().normalize('NFC').toLowerCase()
 const pairId=(a,b)=>JSON.stringify([a,b].sort())
 const profileTypes=['Customer','Person','Supplier','Distributor']
-const nameKey=name=>'name:'+normal(name)
+const nameKey=name=>db.profileAliases?.['name:'+normal(name)]||'name:'+normal(name)
 const topicKey=s=>normal(s).replace(/^#/,'').replace(/[\s_]+/g,'-')
 const topicList=s=>[...new Set(s.split(/[,;\n]/).map(topicKey).filter(Boolean))]
 const typeGroup=t=>['Company','OEM','CM'].includes(t)?'Customer':t
@@ -37,7 +37,7 @@ function mapIndex(files){
  const profile=(name,type='Customer')=>{
   if(!name?.trim())return
   const id=nameKey(name)
-  if(!nodes.has(id))nodes.set(id,{id,name:name.trim(),type,links:new Map(),sources:new Set(),needs:new Set(),offers:new Set(),topics:new Set()})
+  if(!nodes.has(id))nodes.set(id,{id,name:db.profileNames?.[id]||name.trim(),type,links:new Map(),sources:new Set(),needs:new Set(),offers:new Set(),topics:new Set()})
   const n=nodes.get(id)
   if(type==='Supplier'&&n.type==='Customer')n.type=type
   return n
@@ -199,7 +199,7 @@ function roleOptions(selected){return profileTypes.map(k=>optionNet(k,roleName(k
 function profileForm(index,current,after,prefill='',source){
  const old=(db.network||[]).find(x=>nameKey(x.name)===current?.id)
  const d=networkForm(current?'Edit profile':'Add to map',
-  '<label>Name<input maxlength="100" id="netName" value="'+esc(current?.name||prefill)+'" '+(current?'readonly':'')+'></label>'+
+  '<label>Name<input maxlength="100" id="netName" value="'+esc(current?.name||prefill)+'" '+''+'></label>'+
   '<label>Role<select id="netRole">'+roleOptions(current?.type||'Customer')+'</select></label>'+
   '<label>Needs<input id="netNeeds" placeholder="Thermal pads, EMI shielding" value="'+esc(old?.needs?.join(', ')||'')+'"></label>'+
   '<label>Capabilities<input id="netOffers" placeholder="Board connectors, thermal pads" value="'+esc(current?.profileOffers?.join(', ')||'')+'"></label>'+
@@ -207,11 +207,16 @@ function profileForm(index,current,after,prefill='',source){
   current?'Save profile':'Add profile',()=>{
    const name=$('netName').value.trim(),type=$('netRole').value,id=nameKey(name)
    if(!name)return 'Enter a name.'
-   if(!current&&index.nodes.has(id))return 'This name exists. Open its profile to edit it.'
-   db.network=(db.network||[]).filter(x=>nameKey(x.name)!==id)
+   if(current?.id!==id&&index.nodes.has(id))return 'This name exists. Open its profile to edit it.'
+   const key=current?.id||id
+   if(current){
+    ;(db.profileAliases??={})['name:'+normal(name)]=key
+    ;(db.profileNames??={})[key]=name
+   }
+   db.network=(db.network||[]).filter(x=>nameKey(x.name)!==key)
    db.network.push({name,type,catalogEdited:true,needs:topicList($('netNeeds').value),offers:topicList($('netOffers').value)})
    if(source)(db.mapEdges??=[]).push({a:id,b:source,why:'Source'})
-   save();after(id)
+   save();after(key)
   })
  if(!current)d.querySelector('input').focus()
 }

@@ -29,7 +29,14 @@ def push(s,p):
     obj=p['data']
     if not isinstance(obj['db']['tasks'],list) or not isinstance(obj['todoState']['items'],list):raise ValueError('Bad workspace')
     notes=obj['notes']
-    if not before['data']['notes'].keys()<=notes.keys():raise ValueError('Remove notes through the notebook trash.')
+    original=before['data']['notes']
+    moves={m['from']:m['to'] for m in obj['db'].get('noteMoves',[])}
+    retired=[]
+    for old in original.keys()-notes.keys():
+        target=moves.get(old)
+        if target not in notes:raise ValueError('Missing destination for moved note')
+        retired.append((s.safe(old,root),original[old]['text'].encode()))
+
     meta={};jobs=[]
     for path,item in notes.items():
         s.safe(path,root)
@@ -41,4 +48,13 @@ def push(s,p):
     if meta:obj['db']['noteAnnotations']=meta
     s.save(jobs,root)
     s.save_workspace(dict(db=obj['db'],todoState=obj['todoState'],revision=workspace['revision']),state)
+    # Keep a recovery copy before retiring an old path. Never overwrite a
+    # newer external edit. Both paths survive if the external file changed.
+    for path,raw in retired:
+        if path.read_bytes()!=raw:continue
+        recovery=state.parent/'.note-recovery'
+        recovery.mkdir(mode=0o700,exist_ok=True)
+        if recovery.is_symlink():raise ValueError('Invalid recovery path')
+        atomic(recovery/hashlib.sha256(raw).hexdigest(),raw)
+        if path.read_bytes()==raw:path.unlink()
     return snapshot(s,key)

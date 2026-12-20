@@ -81,7 +81,7 @@ function vaultHeader(){
 }
 async function switchVault(id){
  if(id===vault.id)return closeDlg()
- if(writing||queued||writeFailed||busy)return relayNotice('Vault is busy','Wait for pending saves or export a backup before switching.')
+ if(inlineDraft||document.querySelector('#box textarea')?.changed)return relayNotice('Finish the inline edit','Save the row or use Escape to discard before switching vaults.');if(writing||queued||writeFailed||busy)return relayNotice('Vault is busy','Wait for pending saves or export a backup before switching.')
  if(notesOpen&&!await canSwitch())return
  if(writing||queued||writeFailed)return
  dirty=false
@@ -97,6 +97,7 @@ async function vaultMenu(){
   const row=document.createElement('div');row.className='vRow vaultEntry'
   row.append(b)
   if(v.id!=='work'){
+   row.append(actionButton('Edit',()=>newVault(v),'plain'))
    const del=actionButton('',()=>changeVault(v,true),'plain vaultDelete')
    del.innerHTML=i('trash');del.title='Delete '+v.name;del.setAttribute('aria-label',del.title)
    row.append(del)
@@ -115,27 +116,37 @@ async function vaultMenu(){
   }
   $('vaultList').append(fold)
  }
- $('addVault').onclick=newVault
+ $('addVault').onclick=()=>newVault()
 }
-function newVault(){
+function newVault(existing=null){
  show('New vault','<label>Vault name<input id="vaultName" maxlength="42" placeholder="Personal" autocomplete="off"></label><p>Include in this vault</p><div id="features"></div><small id="vaultIssue" role="status">Starts empty and uses your current theme.</small><div class="row"><button onclick="vaultMenu()">Back</button><div class="grow"></div><button class="primary" id="makeVault">Create vault</button></div>')
  for(const [v,label] of [['tasks','Tasks & Archive'],['notes','Notes'],['todo','To-do'],['map','Connection map']]){
   $('features').insertAdjacentHTML('beforeend','<label><input type="checkbox" value="'+v+'" checked> '+label+'</label>')
  }
  const make=$('makeVault')
+ if(existing){
+  $('dlg').querySelector('h2').textContent='Edit vault'
+  make.textContent='Save changes';$('vaultName').value=existing.name
+  $('vaultIssue').textContent='Hidden features keep their data and links.'
+  for(const c of $('features').querySelectorAll('input'))c.checked=existing.features.includes(c.value)
+ }
  make.onclick=async()=>{
   const name=$('vaultName').value.trim(),features=[...$('features').querySelectorAll(':checked')].map(c=>c.value)
   const list=knownVaults()
-  if(!name||[workVault,...vaultRecords()].some(v=>v.name.toLowerCase()===name.toLowerCase()))return $('vaultIssue').textContent='Choose a unique vault name.'
+  if(!name||[workVault,...vaultRecords()].some(v=>v.id!==existing?.id&&v.name.toLowerCase()===name.toLowerCase()))return $('vaultIssue').textContent='Choose a unique vault name.'
   if(!features.length)return $('vaultIssue').textContent='Select at least one feature.'
   make.disabled=true
   try{
    let v={name,features,id:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
    if(window.initialRelay){
-    const r=await fetch('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify({name,features})})
+    const r=await fetch('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify(existing?{name,features,id:existing.id,action:'edit'}:{name,features})})
     if(!r.ok)throw Error(await r.text())
     v=await r.json()
    }else localStorage.setItem(vaultListKey,JSON.stringify([...vaultRecords(),v]))
+   if(existing){
+    if(v.id!==vault.id)return vaultMenu()
+    await replicaApp.flush();location.reload();return
+   }
    await switchVault(v.id)
   }catch(e){$('vaultIssue').textContent=e.message}
   finally{make.disabled=false}

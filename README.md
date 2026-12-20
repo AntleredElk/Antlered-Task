@@ -2,7 +2,7 @@
 
 A self-hosted workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. No reminder schedule to maintain.
 
-**Beta 6** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
+**Beta 7** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
 
 ![Active requests with their next steps and time since the last update, shown with the optional winter landscape](docs/tasks.png)
 
@@ -17,6 +17,16 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 - **Archive** shows when work closed. Reopening a task restores its urgent and sample indicators.
 - **Vaults** separate collections such as work and personal projects. Choose which tools appear in each.
 - **Import and export** let you work with Excel, CSV and ODS files. [See column matching and limits](docs/guide.md#import-tasks).
+
+[Beta 7 changes and verification](docs/beta-7.md)
+
+## Everyday controls
+
+- **Tasks and Archive** → **⋯ → Move to trash** removes a task from the list. Go to **Settings → Trash** to restore it. Linked notes and to-dos stay available.
+- **Notes** → **•••** beside the filename lets you rename a note, move it by typing a folder path or put it in trash. Press Enter to finish a new filename. Note text autosaves.
+- **Vaults** → **Edit** changes a custom vault’s name and visible tools. The default Work vault stays fixed. Hiding a tool leaves its data intact.
+- **Map** → **Edit profile** lets you correct how a name appears on the map. Existing names remain aliases so past references stay connected. This leaves your original notes and task wording alone.
+- **Smaller screens** show compact rows below 1280 CSS pixels. Tap a row for the full action and history. Use Sort to change the order.
 
 ## Make it your own
 
@@ -60,7 +70,7 @@ Use the same trusted HTTPS address on every device. Open **Settings → Devices*
 | --- | --- |
 | Web | Open the server address in a modern browser. |
 | Windows x64 | Run the Edge launcher in `clients/Antlered-Task-Windows.exe`. |
-| Arch Linux | Install the Chromium launcher with `sudo pacman -U ./clients/relay-desktop-1.0.0beta6-1-any.pkg.tar.zst`. |
+| Arch Linux | Install the Chromium launcher with `sudo pacman -U ./clients/relay-desktop-1.0.0beta7-1-any.pkg.tar.zst`. |
 | Android 9+ | Install `clients/Antlered-Task-Android.apk` and enter the server address. |
 
 The desktop launchers use browser storage. Android bundles the interface. Open each vault online first, then test reopening it offline before travelling. Active clients check for changes every four seconds and on reconnection. Keep the app open until it says **Synced**. Conflicting edits to the same field require review.
@@ -70,6 +80,8 @@ The desktop launchers use browser storage. Android bundles the interface. Open e
 ## Storage and backups
 
 The server keeps accounts in SQLite and workspace records in JSON under `data/`. Markdown lives in `notes/`. Both folders persist across container rebuilds. Keep these folders, credentials, keys and backups out of Git.
+
+**Settings → Export JSON** produces a portable copy of the current vault including Markdown, highlights, relationships and trash. Restore into a fresh vault with the desired tools enabled. Treat exports as private. For server accounts and every vault together, use the server backup.
 
 Run `sh backup.sh` to briefly stop the service, archive both folders and any `.env` file, and restart. Protect the archive like a password and keep a copy off the server. Back up TLS keys separately. [Upgrade and recovery guide](UPGRADING.md).
 

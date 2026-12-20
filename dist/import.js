@@ -79,7 +79,7 @@ const taskImport=(()=>{
   }
   return {...(closedAt?{closedAt}:{}),requester,supplier,customer,request,action,next,status,rf,opened,updated,urgent:flag(o.urgent,'urgent'),samples:flag(o.samples,'samples'),parts:split(o.parts||''),history:[],confirmed:rf!=='None'&&o.rfPending&&!flag(o.rfPending,'RF pending')?updated||opened:''}
  }
- const signature=t=>JSON.stringify([t.requester,t.supplier,t.request].map(v=>(v||'').trim().replace(/\s+/g,' ').toLowerCase()))
+ const signature=t=>JSON.stringify([t.requester,t.supplier,t.request,[...(t.parts||[])].map(x=>x.toLowerCase()).sort().join('|')].map(v=>(v||'').trim().replace(/\s+/g,' ').toLowerCase()))
  function plan(rows,h,mapping,existing,today,order){
   const known=new Set(existing.map(signature)),batch=[]
   rows.forEach((cells,i)=>{
@@ -209,7 +209,7 @@ const taskImport=(()=>{
    const box=$('sampleRows')
    box.innerHTML=shown.map((x,j)=>{
     const t=x.task||x.o
-    return '<div class="impRow"><input type="checkbox" aria-label="Include row '+x.row+'" '+(x.take?'checked':'')+(x.error?' disabled':'')+'><small>'+x.row+'</small><details><summary><b>'+esc(t.requester||'—')+'</b> '+esc(t.supplier||'')+'<span>'+esc(t.request||'—')+'</span></summary>'+Object.entries(x.o).filter(([k,v])=>v).map(([k,v])=>'<p><b>'+esc(fields[k][0])+'</b> '+esc(v)+'</p>').join('')+'</details><small class="'+(x.dup||x.error?'attention':'')+'">'+esc(x.error||(x.dup?'Possible duplicate':t.status))+'<br>'+esc(t.updated||t.opened||'')+'</small></div>'
+    return '<div class="impRow"><input type="checkbox" aria-label="Include row '+x.row+'" '+(x.take?'checked':'')+(x.error?' disabled':'')+'><small>'+x.row+'</small><details><summary><b>'+esc(t.requester||'—')+'</b> '+esc(t.supplier||'')+'<span>'+esc(t.request||'—')+esc(Array.isArray(t.parts)&&t.parts.length?' · '+t.parts.join(', '):'')+'</span></summary>'+Object.entries(x.o).filter(([k,v])=>v).map(([k,v])=>'<p><b>'+esc(fields[k][0])+'</b> '+esc(v)+'</p>').join('')+'</details><small class="'+(x.dup||x.error?'attention':'')+'">'+esc(x.error||(x.dup?'Possible duplicate':t.status))+'<br>'+esc(t.updated||t.opened||'')+'</small></div>'
    }).join('')||'<p>No matching rows</p>'
    box.querySelectorAll('input').forEach((check,j)=>check.onchange=()=>{shown[j].take=check.checked;review()})
   }

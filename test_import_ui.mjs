@@ -60,7 +60,10 @@ assert.equal(run('all().length'),15)
 await open(file)
 assert(by('applyIn').disabled)
 by('abortIn').click()
-await run('undo()')
+const undoImport=run('undo()')
+await new Promise(r=>setTimeout(r,30))
+w.document.querySelector('.decisionAccept').click()
+await undoImport
 assert.equal(run('all().length'),0)
 for(const kind of ['xlsx','ods','csv']){
  const blob=run("reportFile('"+kind+"',[['Requester','Request','Supplier','Status'],['Éric','Pads','Fujipoly','Waiting']],[20,20,20,20])")

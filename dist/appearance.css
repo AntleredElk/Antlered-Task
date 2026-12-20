@@ -154,3 +154,35 @@ body[data-density=Standard] #box td{height:44px;padding-block:2px}
 #box th[data-field=idle] svg{width:13px;margin-left:1px}
 #box td[data-field=status] .pill{max-width:100%;white-space:normal}
 #box td[data-field=status] .pill svg{flex-shrink:0}
+
+/* Keep the status icon and text together even with a saved narrow width. */
+#box td[data-field=status] .pill{white-space:nowrap;overflow-wrap:normal;width:max-content;max-width:none;flex-wrap:nowrap}
+#box td[data-field=requester] .org b{word-break:normal;overflow-wrap:break-word}
+#noteTools #noteMenu{flex:none}
+@media (pointer:coarse){
+ .tLine input[type=checkbox]{width:24px;height:24px;position:relative}
+ .tLine input[type=checkbox]::before{content:"";position:absolute;inset:-8px}
+ .tLine button.plain,#box td:last-child button,#noteMenu{min-width:38px;min-height:38px}
+}
+@media(max-width:1279px){
+ #box table:has(tr[data-task-id]),#box table:has(tr[data-task-id]) tbody{display:block;min-width:0!important;width:100%!important}
+ #box table:has(tr[data-task-id]) :is(colgroup,thead){display:none}
+ #box table:has(tbody:empty){min-width:0!important;display:none}
+ #box tr[data-task-id]{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;align-items:center;gap:4px 6px;padding:11px 10px;border-bottom:1px solid var(--line)}
+ body[data-density] #box tr[data-task-id] td{grid-column:1/-1;min-width:0;padding:2px 4px;height:auto;width:auto;border:0;white-space:normal;text-align:left}
+ body[data-density] #box tr[data-task-id] td[data-field=requester]{grid-column:1;grid-row:1}
+ body[data-density] #box tr[data-task-id] td[data-field=status]{grid-column:2;grid-row:1}
+ body[data-density] #box tr[data-task-id] td:last-child{grid-column:3;grid-row:1;text-align:center}
+ #box tr[data-task-id] td .tile{display:none}
+ #box tr[data-task-id] td .org{display:block}
+ #box tr[data-task-id] td .rf{position:static;display:inline-flex}
+ #box tr[data-task-id] td .org b{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+ #box tr[data-task-id] td[data-field=supplier]{font-size:.92em}
+ #box tr[data-task-id] td[data-field=action]:not(:has(textarea)){display:none}
+ #box tr[data-task-id] td[data-field=next] .clip:before{content:"Next · ";font-weight:600}
+ #box tr[data-task-id] td[data-field=idle]:before{content:"Inactive · ";font-weight:500}
+ #box:has(th[data-field=idle]) tr[data-task-id] td[data-field=idle]:not(:has(.days)):before{content:"Closed · "}
+ #box tr[data-task-id] td[data-field=idle]{color:var(--mut);font-size:.88em}
+ #box tr[data-task-id] td[data-field=request] .clip{font-weight:600;-webkit-line-clamp:2}
+}
+@media(max-height:450px){#dlg .top,#dlg .foot{position:static!important}#dlg{max-height:96dvh}}

@@ -29,12 +29,18 @@ function flushDraft(manual){
   n.rev=saved.rev;n.text=text;n.path=path
   if(!notes.includes(n)){notes.push(n);$('findNotes').value='';revealNote();drawTree()}
   $('path').value=path;$('path').hidden=true;$('crumb').hidden=false;$('crumb').title=path;$('crumb').textContent=path.replace(/\.(md|markdown)$/i,'').split('/').join('  /  ')
-  dirty=version!==changesDraft;statusDraft(dirty?'Saving…':'Saved')
+  pullChecks();$('noteMenu').hidden=false;dirty=version!==changesDraft;statusDraft(dirty?'Saving…':'Saved')
   if(manual&&!dirty)notify('Note saved')
  }).catch(e=>{dirty=true;statusDraft('Unsaved · '+e.message)})
 }
 const oldChange=draft.oninput,oldCancel=$('cancelNote').onclick
-draft.oninput=$('path').oninput=()=>demo?oldChange():changedDraft()
+draft.oninput=()=>demo?oldChange():changedDraft()
+$('path').oninput=()=>{
+ if(demo)return oldChange()
+ clearTimeout(timerDraft);dirty=true;changesDraft++;statusDraft('Press Enter to set the name')
+}
+$('path').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();draft.focus()}}
+$('path').onblur=()=>{if(!demo&&editing&&dirty)timerDraft=setTimeout(()=>flushDraft(false),100)}
 $('cancelNote').onclick=async()=>{
  if(demo||!current.rev&&!dirty)return oldCancel()
  await flushDraft(false);if(!dirty){editing=false;displayNote()}
@@ -288,3 +294,51 @@ function renderArchive(){
  if(!count){const empty=document.createElement('p');empty.style.cssText='text-align:center;margin:0;padding:12px;color:var(--mut)';empty.textContent=query?'No matching to-dos':'No completed to-dos yet';container.append(empty)}
 }
 renderArchive()
+
+// Change paths and references together in the local vault, including offline.
+$('noteMenu').onclick=async()=>{
+ await leaveDraft()
+ if(!current?.rev||demo||dirty)return
+ const old=current.path
+ show('Note actions','<label>Folder and filename<input id="movePath" maxlength="240"></label><p class="mut">Use a slash to move into a folder.</p><div class="row wrap"><button class="danger plain" id="trashNote">Move to trash</button><div class="grow"></div><button class="primary" id="moveNote">Rename or move</button></div>')
+ $('movePath').value=old
+ $('trashNote').onclick=async()=>{
+  if(!await relayDialog({title:'Move note to trash?',detail:old,message:'Linked records stay in place. The Markdown file remains on disk. Restore from Settings → Trash.',accept:'Move to trash',danger:true}))return
+  ;(db.bookTrash??=[]).push({name:old,paths:[old],removed:[]})
+  previous=null;closeDlg();save('Note moved to trash');await reloadNotes()
+ }
+ $('moveNote').onclick=async()=>{
+  let path=$('movePath').value.trim()
+  if(!path)return
+  if(!/\.(md|markdown)$/i.test(path))path+='.md'
+  if(path===old)return closeDlg()
+  const files=initialRelay.notes
+  if(!validPath(path)||Object.keys(files).some(k=>k.toLowerCase()===path.toLowerCase())||inNoteTrash(path))return relayNotice('Choose a different path','Use a new Markdown filename and check the folder name.')
+  if(!files[old]||JSON.stringify(files[old])!==current.rev)return relayNotice('Note changed','Refresh before moving this note.')
+  files[path]=files[old];delete files[old]
+  const moves=db.noteMoves??=[]
+  for(const m of moves)if(m.to===old)m.to=path
+  db.noteMoves=moves.filter(m=>m.from!==old&&m.from!==path)
+  db.noteMoves.push({from:old,to:path})
+  const a=N(old,false),b=N(path,false),swap=k=>k===a?b:k
+  graph().edges=graph().edges.map(pair=>pair.map(swap))
+  if(graph().labels[a]){graph().labels[b]=graph().labels[a];delete graph().labels[a]}
+  for(const e of db.mapEdges||[]){e.a=swap(e.a);e.b=swap(e.b)}
+  for(const entry of db.taskTrash||[])entry.edges=entry.edges.map(swap)
+  for(const item of todos())if(item.source?.note===a)item.source.note=b
+  previous=null;removed=null;selectedBook='';$('findNotes').value=''
+  closeDlg();save('Note moved');await reloadNotes(path)
+ }
+ $('movePath').onkeydown=e=>{if(e.key==='Enter')$('moveNote').click()}
+}
+window.antleredBack=()=>{
+ if(!menuNeed.hidden){menuNeed.hidden=true;return true}
+ const dialog=document.querySelector('dialog[open].decision')||[...document.querySelectorAll('dialog[open]')].at(-1)
+ if(dialog){
+  if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close()
+  return true
+ }
+ if(notesOpen&&editing){leaveDraft();return true}
+ if(document.querySelector('#box textarea')?.changed){notify('Save the inline edit before leaving');return true}
+ return false
+}

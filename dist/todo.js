@@ -81,7 +81,7 @@ function branch(t,list){
    if(parts.length&&!await relayDialog({title:'Delete to-do?',detail:t.text,icon:'trash',danger:true,accept:'Delete to-do',
     message:'This will also remove '+parts.join(' and ')+'.'+(links.size?' Linked tasks and notes will stay in Antlered Task.':'')}))return
    if(!list.includes(t))return
-   let index=list.indexOf(t);removed={list,index,t,edges:[],labels:{},steps:{}}
+   let index=list.indexOf(t);removed={parentId:todos().find(x=>x.children===list)?.id,index,t,edges:[],labels:{},steps:{}}
    walkItems([t],v=>{
     const k=D(v)
     removed.labels[k]=labels(k);delete graph().labels[k]
@@ -113,7 +113,12 @@ function drawTodos(){
  $('finished').replaceChildren(...(todoState.expanded?done.map(t=>branch(t,items)):[]))
  if(adding)todoRoot.querySelector('.tChildren form input')?.focus()
 }
-$('todoUndo').onclick=()=>{if(!removed)return;let {list,index,t}=removed;list.splice(index,0,t)
+$('todoUndo').onclick=()=>{if(!removed)return;let {parentId,index,t}=removed
+ const list=parentId?todos().find(x=>x.id===parentId)?.children:todoState.items
+ const keys=new Set(todos().map(v=>v.id))
+ let clash=false;walkItems([t],v=>{if(keys.has(v.id))clash=true})
+ if(!list||clash){removed=null;drawTodos();notify('List changed · unable to undo safely');return}
+ list.splice(Math.min(index,list.length),0,t)
  for(const [a,b] of removed.edges)connect(a,b)
  Object.assign(graph().labels,removed.labels)
  for(const [key,value] of Object.entries(removed.steps))(graph().steps??={})[key]??=value
