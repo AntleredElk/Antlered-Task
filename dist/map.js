@@ -291,7 +291,7 @@ async function openMap(start,selection,showNeedsPanel=false){
  function note(host,msg){const p=document.createElement('p');p.textContent=msg;host.append(p)}
  function card(n,sub,small=false){
   const el=actionButton('',()=>select(n.id),'netCard '+(small?'directory':''))
-  el.dataset.type=typeGroup(n.type)
+  el.dataset.type=typeGroup(n.type);el.mapActions=()=>[['Focus on profile',()=>select(n.id)],['Edit profile',()=>profileForm(index,n,refresh)],['Connect',()=>editConnection(index,n,refresh)]]
   el.innerHTML='<span class="netIcon">'+esc(n.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span><span><b>'+esc(n.name)+'</b><small>'+esc(sub)+'</small></span>'
   if(small)el.setAttribute('aria-current',String(n.id===selected))
   return el
@@ -404,7 +404,7 @@ async function openMap(start,selection,showNeedsPanel=false){
   }
 
   const top=block(detail,'netTop')
-  const title=block(top,'')
+  const title=block(top,'');title.tabIndex=0;title.mapActions=()=>[['Edit profile',()=>profileForm(index,n,refresh)],['Connect',()=>editConnection(index,n,refresh)]]
   title.innerHTML='<small>'+esc(roleName(n.type))+'</small><h2>'+esc(n.name)+'</h2>'
   top.append(actionButton('Edit profile',()=>profileForm(index,n,refresh)),actionButton('＋ Connect',()=>editConnection(index,n,refresh),'primary'))
   const related=sortedPeople([...n.links.keys()].map(k=>index.nodes.get(k)))

@@ -27,7 +27,7 @@ Section
   CreateShortcut "$DESKTOP\Antlered Task.lnk" "$INSTDIR\Antlered Task.exe" "" "$INSTDIR\Uninstall.exe" 0
   CreateShortcut "$SMPROGRAMS\Antlered Task.lnk" "$INSTDIR\Antlered Task.exe" "" "$INSTDIR\Uninstall.exe" 0
   WriteRegStr HKCU "${KEY}" "DisplayName" "Antlered Task"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0 Beta 8"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0 Beta 9"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Uninstall.exe"
   Exec '"$INSTDIR\Antlered Task.exe"'

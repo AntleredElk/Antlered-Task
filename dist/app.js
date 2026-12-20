@@ -76,6 +76,7 @@ th.dataset.field=c[j];th.tabIndex=0;th.title='Sort by '+names[c[j]]
 th.setAttribute('aria-sort',active?(dir==='asc'?'ascending':'descending'):'none')
 th.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();order(c[j]);$('box').querySelectorAll('th')[j].focus()}}
 })
+window.workflow?.table()
 window.renderArchive?.()
  if(!notesOpen&&!todoOpen&&enabled('tasks')&&visibleTasks.length&&!$('box').classList.contains('doneArchive')){
   const b=document.createElement('button');b.title='Select tasks';b.setAttribute('aria-label',b.title);b.innerHTML=i('check')+' Select';b.onclick=selectTasks;$('buttons').append(b)
@@ -144,7 +145,7 @@ function view(){
  density.value=rowDensity()
  density.onchange=()=>{db.density=density.value;db.roomy=db.density==='Comfortable';save()}
  space.append(density)
- host.append(space)
+ host.append(space);window.workflow?.view(host)
  for(const k of order){
   if(!cols.includes(k))continue
   const row=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input')
@@ -388,7 +389,7 @@ async function rfPanel(id){
   t.confirmed=at;closeDlg();save('RF marked updated')
  }
 }
-function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Server &amp; sync</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
+function settings(){show('Settings and data','<div class=row><button onclick="closeDlg();workflow.search()">Search vault · Ctrl + K</button><label class=row><input type=checkbox onchange="workflow.resume(this.checked)" '+(window.workflow?.resumes()?'checked':'')+'> Resume last view</label></div><div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Server &amp; sync</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
 function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState,vaultNotes:initialRelay.notes},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
 async function restore(){try{let b=JSON.parse(await $('file').files[0].text());if(!Array.isArray(b.columns)||!b.columns.length||!b.tasks.every(t=>/^[\da-f-]+$/.test(t.id)&&typeof t.id=='string'&&Array.isArray(t.history)&&[t,...t.history].every(r=>statuses.includes(r.status)&&rfTypes.includes(r.rf)&&Array.isArray(r.parts)&&typeof r.requester=='string'&&typeof r.opened=='string'&&typeof r.updated=='string'&&[r.updated,r.opened,r.confirmed].every(x=>typeof x=='string'&&(!x||/^\d{4}-\d\d-\d\d(T[0-9:.]+Z)?$/.test(x)))))||!b.columns.every(k=>cols.includes(k))||!Object.values(b.width).every(Number.isFinite)||typeof b.sort!='string'||!Array.isArray(b.saved))throw Error();if(b.todoBackup){
  function valid(items){return Array.isArray(items)&&items.every(v=>typeof v.text==='string'&&typeof v.id==='string'&&valid(v.children))}

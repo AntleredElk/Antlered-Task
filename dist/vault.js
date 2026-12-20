@@ -85,7 +85,7 @@ async function switchVault(id){
  if(notesOpen&&!await canSwitch())return
  if(writing||queued||writeFailed)return
  dirty=false
- await replicaApp.flush();location.assign(location.pathname+(id==='work'?'':'?vault='+encodeURIComponent(id)))
+ await replicaApp.flush();location.assign(location.pathname+'?vault='+encodeURIComponent(id))
 }
 async function vaultMenu(){
  if(replicaApp.local||navigator.onLine)try{const r=await replicaApp.vaultRequest('/api/vaults');if(r.ok)initialRelay.vaults=await r.json()}catch{}

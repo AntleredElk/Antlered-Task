@@ -18,3 +18,4 @@ owner-setup.txt
 !.env.example
 clients/*.exe
 clients/*.pkg.tar.zst
+clients/Antlered-Task-Personal.apk*

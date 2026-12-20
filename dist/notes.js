@@ -33,6 +33,7 @@ function showProperties(){
  properties.querySelector('pre').textContent=raw
 }
 function restoreBook(entry){
+ if(entry.folders)db.folders=[...new Set([...(db.folders||[]),...entry.folders])]
  db.notebooks=[...new Set([...(db.notebooks||[]),...(entry.removed||[])])]
  db.bookTrash=(db.bookTrash||[]).filter(v=>v!==entry)
  // An old note must not silently override work completed since deletion.
@@ -66,7 +67,7 @@ async function newNotebook(){
  history.replaceState(null,'',location.pathname+location.search+'#notes')
 }
 function bookOptions(){
- bookFolders=[...new Set([...(db.notebooks||[]),...Object.keys(window.initialRelay?.notes||{}).filter(p=>p.includes('/')&&!inNoteTrash(p)).map(p=>p.split('/')[0])])].sort()
+ bookFolders=[...new Set([...(db.notebooks||[]),...(db.folders||[]).map(p=>p.split("/")[0]),...Object.keys(window.initialRelay?.notes||{}).filter(p=>p.includes('/')&&!inNoteTrash(p)).map(p=>p.split('/')[0])])].sort()
  if(!bookFolders.includes(selectedBook))selectedBook=''
 
  const picker=$('collection')
@@ -114,7 +115,7 @@ function manageBooks(){
     if(!await relayDialog({title:'Delete notebook?',detail:name,message:'Move '+paths.length+(paths.length===1?' note':' notes')+' to Deleted notebooks in Antlered Task. The original files stay in storage. Linked tasks and to-dos remain.',icon:'trash',danger:true,accept:'Delete notebook'}))return
     const removed=(db.notebooks||[]).filter(x=>folder?x===folder:paths.some(p=>p.startsWith(x+'/')))
     db.notebooks=(db.notebooks||[]).filter(x=>!removed.includes(x))
-    ;(db.bookTrash??=[]).push({name,paths,removed,at:date()})
+    const folders=(db.folders||[]).filter(f=>folder&&(f===folder||f.startsWith(folder+'/')));db.folders=(db.folders||[]).filter(f=>!folders.includes(f));(db.bookTrash??=[]).push({name,paths,removed,folders,at:date()})
     await refreshBooks('Notebook moved to trash')
    })
    if(folder)host.lastChild.insertBefore(actionButton('Rename',()=>renameBook(folder,paths),'plain'),host.lastChild.lastChild)
@@ -192,16 +193,21 @@ async function refreshNotes(){if(await canSwitch())runNotes(()=>reloadNotes())}
 function drawTree(){
 $('totalNotes').textContent=notes.length;$('exportNotes').disabled=!notes.length
 let query=$('findNotes').value.toLowerCase().trim(),root=new Map(),tree=$('tree');tree.replaceChildren()
+if(!demo&&!query)for(const dir of [...(db.folders||[]),...(db.notebooks||[])]){
+ if(selectedBook&&!dir.startsWith(selectedBook+'/'))continue
+ let node=root
+ for(const f of dir.split('/').slice(selectedBook?1:0)){if(!node.has(f))node.set(f,new Map());node=node.get(f)}
+}
 for(let n of notes){if(query&&!(n.path+' '+noteBody(n.text)).toLowerCase().includes(query))continue
 let node=root,parts=n.path.split('/'),name=parts.pop()
 if(selectedBook&&!demo)parts.shift()
 for(let f of parts){if(!node.has(f))node.set(f,new Map());node=node.get(f)}node.set(name,n)}
 function add(node,parent,prefix){
 for(let [name,v] of [...node].sort((a,b)=>demo&&!prefix?0:Number(b[1] instanceof Map)-Number(a[1] instanceof Map))){
-if(v instanceof Map){let d=document.createElement('details'),key=prefix+name;d.open=!!query||!collapsed.has(key);d.innerHTML='<summary>'+folderIcon+'<span>'+esc(name)+'</span>'+'</summary><div></div>';d.firstChild.title=name;d.ontoggle=()=>{foldLabel();if(!query&&d.isConnected){if(d.open)collapsed.delete(key);else collapsed.add(key)}};parent.append(d);add(v,d.lastChild,key+'/')}
-else{let b=document.createElement('button');b.className=current===v?'selected':'';b.title=v.path;b.innerHTML=docIcon+'<span>'+esc(name.replace(/\.(md|markdown)$/i,''))+'</span>';b.onclick=()=>selectNote(v);parent.append(b)}
+if(v instanceof Map){let d=document.createElement('details'),key=prefix+name;d.open=!!query||!collapsed.has(key);d.innerHTML='<summary>'+folderIcon+'<span>'+esc(name)+'</span>'+'</summary><div></div>';d.firstChild.title=name;d.firstChild.dataset.dir=key;d.ontoggle=()=>{foldLabel();if(!query&&d.isConnected){if(d.open)collapsed.delete(key);else collapsed.add(key)}};parent.append(d);add(v,d.lastChild,key+'/')}
+else{let b=document.createElement('button');b.className=current===v?'selected':'';b.title=v.path;b.dataset.file=v.path;b.innerHTML=docIcon+'<span>'+esc(name.replace(/\.(md|markdown)$/i,''))+'</span>';b.onclick=()=>selectNote(v);parent.append(b)}
 }}
-add(root,tree,selectedBook&&!demo?selectedBook+'/':'');foldLabel();if(!root.size)tree.textContent=notes.length?'No matching notes':'No notes yet'
+add(root,tree,selectedBook&&!demo?selectedBook+'/':'');foldLabel();window.workflow?.tree();if(!root.size)tree.textContent=notes.length?'No matching notes':'No notes yet'
 }
 async function selectNote(n){if(!await canSwitch())return;current=n;editing=false;dirty=false;revealNote();drawTree();displayNote();$('tree').querySelector('.selected')?.scrollIntoView({block:'nearest'});if(phone.matches&&n)sidebar(true)}
 function displayNote(){
@@ -249,7 +255,9 @@ if(!found){let matches=notes.filter(n=>norm(n.path).endsWith('/'+norm(path)));if
 if(found)selectNote(found);else if(selectedBook&&Object.keys(window.initialRelay.notes).some(p=>norm(p)===norm(segments.join('/'))&&!inNoteTrash(p)))jump('note:'+Object.keys(window.initialRelay.notes).find(p=>norm(p)===norm(segments.join('/'))));else notify('Link missing or ambiguous')
 }
 $('findNotes').oninput=drawTree;$('refreshNotes').onclick=refreshNotes
-$('createNote').onclick=async()=>{if(!await canSwitch())return;let prefix=current?.path.split('/').slice(0,-1).join('/')||selectedBook;current={path:prefix?prefix+'/':'',text:'',rev:null};editing=true;dirty=false;if(phone.matches)sidebar(true);displayNote();$('path').focus()}
+$('createNote').onclick=async()=>{const picked=window.workflow?.selection()
+if(!demo&&picked&&!Object.hasOwn(initialRelay.notes,picked))return workflow.create(picked)
+if(!await canSwitch())return;let prefix=current?.path.split('/').slice(0,-1).join('/')||selectedBook;current={path:prefix?prefix+'/':'',text:'',rev:null};editing=true;dirty=false;if(phone.matches)sidebar(true);displayNote();$('path').focus()}
 $('editNote').onclick=()=>{editing=true;displayNote();$('md').focus()}
 $('cancelNote').onclick=()=>selectNote(current.rev?current:notes[0]||null)
 $('previewNote').onclick=()=>setPreview(!$('md').hidden)
@@ -325,7 +333,7 @@ async function switchBook(value){if(!enabled('notes'))return;if(value==='demo'&&
  $('locationNote').textContent=demo?'Temporary edits':replicaApp.local?'On this device':disk?'Server folder':'Saved in this browser'
  $('importBtn').hidden=demo
  $('findNotes').value=''
- current=null;dirty=editing=false;collapsed.clear()
+ current=null;dirty=editing=false;collapsed.clear();window.workflow?.resetTree()
  if(demo)for(let name of ['Engineering','Manufacturers','Templates'])collapsed.add(name)
  if(phone.matches)sidebar(false);if(!notesOpen)openNotes();else refreshNotes()
 }

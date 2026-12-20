@@ -22,6 +22,7 @@ function flushDraft(manual){
   let text=draft.value
   if(n.text.includes('\r\n'))text=text.replace(/\n/g,'\r\n')
   text=joinNote(n.text,text)
+  if(!n.rev&&window.workflow?.taken(path)){statusDraft('That name is already in use. Choose another.');return}
   const saved={path,text,rev:n.rev,needs:structuredClone(n.needs||[])}
   $('path').readOnly=true
   try{await storeNotes([saved],false)}finally{$('path').readOnly=false}
@@ -315,6 +316,7 @@ $('noteMenu').onclick=async()=>{
   const files=initialRelay.notes
   if(!validPath(path)||Object.keys(files).some(k=>k.toLowerCase()===path.toLowerCase())||inNoteTrash(path))return relayNotice('Choose a different path','Use a new Markdown filename and check the folder name.')
   if(!files[old]||JSON.stringify(files[old])!==current.rev)return relayNotice('Note changed','Refresh before moving this note.')
+  if(window.workflow)return workflow.renameFile(old,path)
   moveFile(old,path)
   previous=null;removed=null;selectedBook='';$('findNotes').value=''
   closeDlg();save('Note moved');await reloadNotes(path)
@@ -353,6 +355,7 @@ function moveFile(old,path){
  }
 }
 async function renameBook(folder,paths){
+ if(window.workflow){closeDlg();return workflow.rename(folder)}
  const name=await relayDialog({title:'Rename notebook',field:'New name',detail:folder,message:'Move '+paths.length+' notes and their app links. Update handwritten Markdown links separately.',accept:'Rename'})
  if(!name||name===folder)return
  const taken=['My notes','Demo notebook',...bookFolders,...(db.bookTrash||[]).map(b=>b.name.replace(/\/$/,''))]

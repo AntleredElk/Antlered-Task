@@ -2,7 +2,7 @@
 
 A personal workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. Use it offline on one device or sync through a self-hosted server.
 
-**Beta 8** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
+**Beta 9** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
 
 ![Active requests with their next steps and time since the last update, shown with the optional winter landscape](docs/tasks.png)
 
@@ -18,9 +18,14 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 - **Vaults** separate collections such as work and personal projects. Choose which tools appear in each.
 - **Import and export** let you work with Excel, CSV and ODS files. [See column matching and limits](docs/guide.md#import-tasks).
 
-[Beta 8 changes and verification](docs/beta-8.md)
+[Beta 9 changes and verification](docs/beta-9.md)
 
 ## Everyday controls
+
+- Right-click a task, archived task, note, folder, to-do or Map profile. On touchscreens press and hold. The existing task menu button stays visible until you turn off **View → Show action buttons (•••)**.
+- In **Notes**, drag files and folders between branches. Hold Ctrl or Shift to select several items. Right-click a folder for **New note** or **New folder**. Drag the sidebar divider to resize it. Double-click to reset.
+- Use **Ctrl+K** or **Settings → Search vault** to find tasks, archived tasks, notes, to-dos and Map profiles. Turn on **Settings → Resume last view** to reopen your workspace where you left off.
+
 
 - **Tasks and Archive** → **⋯ → Move to trash** removes a task from the list. Open **Settings → Trash** to restore it, permanently delete selected items or empty the current vault’s Trash. Linked notes and to-dos stay available.
 - **Notes** → **•••** beside the filename lets you rename a note, move it by typing a folder path or put it in trash. Press Enter to finish a new filename. Note text autosaves. **Properties** reveals YAML metadata. The Map reads the note body.
@@ -70,7 +75,7 @@ The installed apps open in their own window with all interface files bundled. Ch
 | --- | --- |
 | Web | Open the server address in a modern browser. |
 | Windows x64 | Run the Setup EXE or the Portable EXE from `clients/`. |
-| Arch Linux x64 | Run `sudo pacman -U ./clients/antlered-task-1.0.0beta8-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
+| Arch Linux x64 | Run `sudo pacman -U ./clients/antlered-task-1.0.0beta9-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
 | Android 9+ | Install `clients/Antlered-Task-Android.apk` with a current Android System WebView. |
 
 All installers are included in the `clients/` folder of the release ZIP. The source ZIP includes build scripts for all three clients. Windows and Arch packages are unsigned. The Android build has a separate beta package ID and signing key.

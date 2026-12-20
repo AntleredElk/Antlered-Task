@@ -288,7 +288,7 @@ const replicaApp=(()=>{
   if(local){add('button','Reset offline workspace',async()=>{
    if(dirty||editing||busy||queued||writing||writeFailed||inlineDraft)return add('p','Finish saving before resetting.')
    if(await relayDialog({title:'Reset offline workspace?',message:'This removes every standalone vault on this device, including Trash. Export any work you need first. Server copies are unaffected.',field:'Type RESET to confirm',danger:true,accept:'Reset'})!=='RESET')return
-   store={};await persist();selectProfile(null)
+   store={};await persist();window.workflow?.clearSession();selectProfile(null)
   });add('p','Stored on this device. Use Export JSON in Settings for a portable backup. After connecting, use Copy offline work to upload a vault.');return}
   if(store.syncedAt)add('p','Last synced '+new Date(store.syncedAt).toLocaleString())
   if(native){
@@ -404,7 +404,7 @@ const replicaApp=(()=>{
   try{await api('/account/logout')}
   catch(e){paused=false;d.inert=false;d.oncancel=null;throw Error('Reconnect and try again. The offline copy is still here.')}
   store={}
-  try{await persist();localStorage.removeItem(appearanceKey);for(const k of Object.keys(localStorage))if(k.startsWith('relay.todos.v1'))localStorage.removeItem(k);native?selectProfile(null):location.replace('/')}
+  try{await persist();window.workflow?.clearSession();localStorage.removeItem(appearanceKey);for(const k of Object.keys(localStorage))if(k.startsWith('relay.todos.v1'))localStorage.removeItem(k);native?selectProfile(null):location.replace('/')}
   catch(e){d.inert=false;d.replaceChildren();add('p','Signed out on the server. Clear site data on this device to remove the offline copy.')}
  }
  async function boot(){
@@ -413,6 +413,7 @@ const replicaApp=(()=>{
   cache=await new Promise((res,rej)=>{const r=indexedDB.open('relay-device',1);r.onupgradeneeded=()=>r.result.createObjectStore('copy');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})
   store=await new Promise((res,rej)=>{const r=cache.transaction('copy').objectStore('copy').get(slot);r.onsuccess=()=>res(r.result||{});r.onerror=()=>rej(r.error)})
   store.v??={}
+  if(!native&&!location.search&&!location.hash&&store.lastVault&&store.lastVault!=='work'&&store.v[store.lastVault]&&store.vaults?.some(v=>v.id===store.lastVault&&!v.deleted)&&localStorage.getItem('antlered.9.web.'+store.lastVault+'.resume')==='yes')return location.replace('/?vault='+encodeURIComponent(store.lastVault))
   if(native&&location.search==='?launch=1'){
    const key=store.lastVault
    return location.replace(key&&key!=='work'&&store.v[key]?'/?vault='+encodeURIComponent(key):'/')
@@ -439,9 +440,9 @@ const replicaApp=(()=>{
   store.lastVault=id;await persist();track(active().local.todoState.items)
   window.initialRelay={...active().local,vaults:store.vaults}
   latestLook()
-  for(const name of ['yaml','dialogs','vault','workspace','seed','scenery','appearance','comments','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
+  for(const name of ['yaml','dialogs','vault','workspace','seed','scenery','appearance','comments','app','marked','notes','todo','links','export','map','trial','import','navigation'])await load(name+'.js')
   if(enabled('map')&&!enabled('tasks')&&!enabled('todo')&&!enabled('notes'))await openMap()
-  ready=true;document.body.classList.remove('starting');el('gate').remove()
+  ready=true;document.body.classList.remove('starting');el('gate').remove();window.workflow?.start()
   showIdentity();el('accountBtn').onclick=accountMenu
   el('syncState').onclick=devices
   if(native&&!local&&!paused)sync();setInterval(()=>{if(!document.hidden)sync()},4000)

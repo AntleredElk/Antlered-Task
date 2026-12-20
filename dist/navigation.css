@@ -1,0 +1,23 @@
+#tree details>div{padding-left:8px;margin-left:11px;border-left:1px solid var(--line)}
+#tree button[data-file]{padding-left:25px}
+#tree :is(button,summary){min-width:102px}
+#tree .picked,#tree .picked:hover,.dropHere{background:var(--pale);color:var(--accent);box-shadow:inset 2px 0 var(--accent)}
+#tree .dropHere,.drop9 .dropHere,#tree.dropHere{outline:1px dashed var(--accent);outline-offset:-2px;background:var(--pale)}
+#shelf{position:relative}
+.drop9{position:absolute;left:0;right:0;top:0;z-index:4;max-height:75px;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:5px;flex-wrap:wrap;overflow:auto;padding:6px 10px;font-size:13px}
+.drop9 span{background:var(--paper);padding:6px;border-radius:6px;border:1px solid var(--line);overflow-wrap:anywhere}
+.split9{position:absolute;top:0;bottom:0;left:calc(var(--rail) - 4px);width:8px;cursor:col-resize;touch-action:none;z-index:2}
+.split9:hover,.split9:focus-visible{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+.folded .split9{display:none}
+dialog.context9,dialog.picker9{position:fixed;width:min(320px,94vw);max-width:94vw;max-height:90dvh;background:var(--paper);color:var(--ink);padding:10px;border:1px solid var(--line);border-radius:13px;box-shadow:0 10px 36px #0003;overflow:auto}
+dialog.context9::backdrop{background:#0001}
+.context9 strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;padding:7px}
+dialog.context9>button,dialog.picker9 button{width:100%;text-align:left;justify-content:flex-start;padding:10px 12px;border:0;white-space:normal;overflow-wrap:anywhere}
+dialog.context9>button:hover,dialog.picker9 button:hover{background:var(--pale);color:var(--accent)}
+dialog.picker9{width:min(520px,94vw);padding:16px}
+.picker9 input{width:100%}
+.results9{max-height:55dvh;overflow:auto;margin-block:8px}
+.results9 small{display:block;color:var(--mut);padding:10px 12px 4px;font-weight:600}
+#tree [draggable],.netCard,.tLine button,tr[data-task-id]{-webkit-touch-callout:none}
+#box.quietRows tr[data-task-id]{grid-template-columns:minmax(0,1fr) auto}
+@media(max-width:560px){#shelf{position:absolute}.split9{display:none}dialog.context9>button{min-height:44px}}

@@ -48,7 +48,7 @@ const pw=require('playwright'),fs=require('fs'),assert=require('node:assert/stri
  await click('makeVault')
  await p.waitForURL('**/?vault=*');await p.waitForSelector('#nav button')
  assert.equal(await tabs(),'tasks,archive,notes,todo')
- await ev(()=>switchVault('work'));await p.waitForURL('http://127.0.0.1:8787/');await p.waitForSelector('#mapTab')
+ await ev(()=>switchVault('work'));await p.waitForURL('http://127.0.0.1:8787/?vault=work');await p.waitForSelector('#mapTab');assert.equal(await ev(()=>vault.id),'work')
  assert.equal(await tabs(),'todo,tasks,archive,notes,map')
  console.log('Independent vault order passed')
  await ev(()=>{
