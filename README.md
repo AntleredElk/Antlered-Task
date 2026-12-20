@@ -69,11 +69,11 @@ The installed apps open in their own window with all interface files bundled. Ch
 | Platform | How to start |
 | --- | --- |
 | Web | Open the server address in a modern browser. |
-| Windows x64 | Download the Beta 8 Setup EXE or launch the Portable EXE directly. |
-| Arch Linux x64 | Run `sudo pacman -U ./antlered-task-1.0.0beta8-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
+| Windows x64 | Run the Setup EXE or the Portable EXE from `clients/`. |
+| Arch Linux x64 | Run `sudo pacman -U ./clients/antlered-task-1.0.0beta8-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
 | Android 9+ | Install `clients/Antlered-Task-Android.apk` with a current Android System WebView. |
 
-Desktop binaries are separate release downloads. The source ZIP includes build scripts for all three clients. Windows and Arch packages are unsigned. The Android build has a separate beta package ID and signing key.
+All installers are included in the `clients/` folder of the release ZIP. The source ZIP includes build scripts for all three clients. Windows and Arch packages are unsigned. The Android build has a separate beta package ID and signing key.
 
 Once connected, active clients check for changes every four seconds and on reconnection. Open your vaults online once, then test reopening offline before travelling. Keep the app open until it says **Synced**. Conflicting edits require review. To bring standalone data into a server, open **Server & sync → Copy offline work** after connecting. Each copy creates a new vault. The original remains local.
 

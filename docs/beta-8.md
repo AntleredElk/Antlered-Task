@@ -27,6 +27,6 @@ Still to test on target systems are Windows installation and launch, pacman inst
 
 ## Files
 
-The source and Docker Compose ZIP contains the Android APK, all source code, tests and build scripts. Download desktop packages separately. The Windows builds share a profile. Portable launch skips installation and still saves the profile on the PC. The Windows and Arch builds are unsigned. This Android beta uses a separate application ID and a temporary signing key.
+The source and Docker Compose ZIP contains the Android APK, all source code, tests and build scripts. The Windows installer, portable EXE and Arch package are included alongside the APK in `clients/`. The Windows builds share a profile. Portable launch skips installation and still saves the profile on the PC. The Windows and Arch builds are unsigned. This Android beta uses a separate application ID and a temporary signing key.
 
 For migration and rollback see [UPGRADING.md](../UPGRADING.md). See the [setup guide](guide.md) for device pairing, server settings and build requirements.
