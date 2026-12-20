@@ -99,7 +99,7 @@ function mapIndex(files){
  for(const file of files){
   const ref=N(file.path,false),associated=new Set(bySource.get(ref)||[])
   for(const item of file.needs||[]){const owner=profile(item.customer,item.role||'Customer');if(item.topic)owner[item.kind==='offer'?'offers':'needs'].add(topicKey(item.topic));bind(owner,ref)}
-  const text=(file.text+'\n'+labels(ref).map(t=>t.startsWith('#')?t:'#'+t).join(' ')).replace(/```[\s\S]*?```/g,'')
+  const text=(noteBody(file.text)+'\n'+labels(ref).map(t=>t.startsWith('#')?t:'#'+t).join(' ')).replace(/```[\s\S]*?```/g,'')
   const named=patterns.filter(([n,re])=>re.test(normal(file.path+' '+text)))
   for(const [n] of named){
    associated.add(n.id)
@@ -498,6 +498,8 @@ async function openMap(start,selection,showNeedsPanel=false){
    if(!await relayDialog({title:'Remove profile?',detail:n.name,message:'Manual links and profile fields will be removed. Names from existing requests will still appear.',danger:true,accept:'Remove',icon:'trash'}))return
    for(const key of ['network','mapThings'])db[key]=(db[key]||[]).filter(v=>nameKey(v.name)!==n.id)
    db.mapEdges=(db.mapEdges||[]).filter(e=>e.a!==n.id&&e.b!==n.id)
+   if(db.profileNames)delete db.profileNames[n.id]
+   for(const k of Object.keys(db.profileAliases||{}))if(db.profileAliases[k]===n.id)delete db.profileAliases[k]
    save();trail=[];refresh()
   },'plain'))
  }
@@ -577,7 +579,7 @@ if(enabled('notes')){
    }else if(mode==='needs'){
     for(const n of entities)for(const t of [...n.needs,...(n.type==='Supplier'?n.offers:[])])if(/^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(t))tags.add(t)
    }else if(mode==='mention'){
-    for(const file of notes)for(const line of file.text.split('\n')){
+    for(const file of notes)for(const line of noteBody(file.text).split('\n')){
      if(entities.some(v=>isPartner(v)&&normal(line).startsWith(normal(v.name)+' ')))continue
      for(const m of line.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)(?![\p{L}\p{N}_/-])/gu))tags.add(topicKey(m[1]))
     }

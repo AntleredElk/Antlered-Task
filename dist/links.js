@@ -125,10 +125,11 @@ function manage(k){
   if(labels(k).includes(o))$('chips').append(actionButton('×',()=>{graph().labels[k]=labels(k).filter(x=>x!==o);refresh()},'plain'))
  }
  let note=notes.find(n=>N(n.path)===k)
- for(let o of mentioned(note?note.path+' '+note.text:titleOf(k)).filter(o=>!orgsOf(k).includes(o)))$('chips').append(actionButton('+ '+o,()=>add(o),'plain'))
+ for(let o of mentioned(note?note.path+' '+noteBody(note.text):titleOf(k)).filter(o=>!orgsOf(k).includes(o)))$('chips').append(actionButton('+ '+o,()=>add(o),'plain'))
 }
 // Match the exact first line of a unique Markdown list item. Reject ambiguous edits.
 function checklist(text){
+ text=noteBody(text)
  let tokens=marked.lexer(text),out=[],lines=text.split(/\r?\n/)
  marked.walkTokens(tokens,t=>{
   if(t.type!=='list_item'||!t.task)return
@@ -150,7 +151,7 @@ function importActions(){
  $('addSelected').hidden=!enabled('todo')
  $('actionRows').hidden=!enabled('todo')
  let choices=[]
- const suggested=all().filter(t=>!closed(t)&&mentioned(current.path+' '+current.text).includes(t.requester))
+ const suggested=all().filter(t=>!closed(t)&&mentioned(current.path+' '+noteBody(current.text)).includes(t.requester))
  if(suggested.length){let block=document.createElement('small');block.textContent='Possible matches: '+suggested.map(t=>t.requester+' / '+t.supplier).join(', ');$('pairTask').after(block)}
  for(let a of actions){
   let existing=findBound(k,a.label),line=document.createElement('label'),box=document.createElement('input')
@@ -169,8 +170,8 @@ function importActions(){
   panel.close();linkRefresh();notify('Added to To-do')
  }
  $('promote').onclick=()=>{
-  let a=selected()[0],first=current.text.match(/^#\s+(.+)$/m)?.[1]||titleOf(k).split('/').pop()
-  let hints=mentioned(current.path+' '+current.text),known=field=>hints.filter(o=>unique(field).includes(o))
+  let a=selected()[0],first=noteBody(current.text).match(/^#\s+(.+)$/m)?.[1]||titleOf(k).split('/').pop()
+  let hints=mentioned(current.path+' '+noteBody(current.text)),known=field=>hints.filter(o=>unique(field).includes(o))
   panel.close();edit(undefined,false,{note:k,action:a,request:first,requester:known('requester').length===1?known('requester')[0]:'',supplier:known('supplier').length===1?known('supplier')[0]:''})
  }
 }
@@ -241,9 +242,9 @@ async function pushChecks(prior){
    let m=n&&checklist(n.text).find(a=>a.label===v.source.label&&a.index>=0)
    if(!m)throw Error('The linked checkbox moved, changed or is ambiguous. Open Links to unlink it or restore its original wording.')
    if(m.done===v.done)continue
-   let lines=n.text.split('\n')
+   let lines=noteBody(n.text).split('\n')
    lines[m.index]=lines[m.index].replace(/\[[ xX]\]/,v.done?'[x]':'[ ]')
-   n.text=lines.join('\n');pending.add(n)
+   n.text=joinNote(n.text,lines.join('\n'));pending.add(n)
   }
   if(pending.size)await storeNotes([...pending],sample)
  }

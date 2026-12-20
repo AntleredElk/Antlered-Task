@@ -1,17 +1,18 @@
-# Upgrading Antlered Task to Beta 7
+# Upgrading Antlered Task to Beta 8
 
 These steps use two separate directories so you can keep the previous installation intact. They assume a Linux server, the standard Compose mounts and either private HTTP or an existing reverse proxy. Keep your current server address.
 
 ## Before you start
 
-1. Wait for **Synced** on every device and close all app windows. If Beta 6 shows a conflict, pause the upgrade. Export a local copy from each affected device and back up the server before choosing a version. Beta 6 can lose earlier task history during conflict resolution. Pause agent writes.
+1. Wait for **Synced** on every device and close all app windows. Resolve any conflicts first. Export each affected vault before choosing a version. Pause agent writes. Do not upgrade while any device has unsynced data.
+
 2. In your current installation, run `sh backup.sh`. Copy the resulting private archive off the server. Save TLS material separately.
-3. Extract `Antlered-Task-Beta-7.zip` to a new directory beside the previous installation. Preserve hidden files and the `dist/` directory. Use a different Compose project name for each installation. If you set `COMPOSE_PROJECT_NAME`, custom paths or overrides, adjust the commands first.
+3. Extract `Antlered-Task-Beta-8.zip` to a new directory beside the previous installation. Preserve hidden files and the `dist/` directory. Use a different Compose project name for each installation. If you set `COMPOSE_PROJECT_NAME`, custom paths or overrides, adjust the commands first.
 4. For direct TLS, also copy the protected `tls/` folder and use `docker compose -f compose.yaml -f compose.tls.yaml` for both installations. With a separate Nginx proxy, keep your current proxy configuration.
 
 ## Switch versions
 
-Open a shell in the extracted Beta 7 folder. Change the first line to the absolute path of the existing installation. Use an account that can preserve ownership when copying private files.
+Open a shell in the extracted Beta 8 folder. Change the first line to the absolute path of the existing installation. Use an account that can preserve ownership when copying private files.
 
 ```sh
 old=/path/to/previous-installation
@@ -39,18 +40,23 @@ Use the browser address you normally use, including HTTPS and any custom port. F
 
 ```sh
 curl -fsS http://127.0.0.1:8787/health
-curl -fsS http://127.0.0.1:8787/ | grep -o 'content="beta7"'
+curl -fsS http://127.0.0.1:8787/ | grep -o 'content="beta8"'
 ```
 
-Expect `{"ok":true}` and `content="beta7"`. With a configured origin, use the matching URL through your proxy. Sign in with your existing account. **If asked to create a new owner, stop and check the data mount.** Verify vaults, tasks and Markdown before making edits. Open Settings and check for Trash. Try moving a disposable task to trash and restoring it. Custom column widths carry over. To try the new proportions, take a screenshot of your existing layout and use View → Reset columns. This resets the visible fields, order, widths and density.
+Expect `{"ok":true}` and `content="beta8"`. With a configured origin, use the matching URL through your proxy. Sign in with your existing account. **If asked to create a new owner, stop and check the data mount.** Verify vaults, tasks and Markdown before making edits. Open Settings and check for Trash. Try moving a disposable task to trash and restoring it. Custom column widths carry over. To try the new proportions, take a screenshot of your existing layout and use View → Reset columns. This resets the visible fields, order, widths and density.
 
-If the server reports Beta 7 but the browser shows an older version, open the app online, let the offline cache update, close every window for that address and reopen. Never clear storage with unsynced work.
+If the server reports Beta 8 but the browser shows an older version, open the app online, let the offline cache update, close every window for that address and reopen. Never clear storage with unsynced work.
 
-Windows and Arch launchers load the server UI. Keep Beta 6 closed after switching. Android Beta 7 uses a separate package and temporary signing key. Pair it alongside your previous installation. Verify your data before removing the old app.
+## Connect the new clients
+
+1. Upgrade the server first. Keep old clients closed. The Beta 8 desktop apps have independent profiles and Android installs alongside Beta 7. Neither reads your old browser or app storage.
+2. Install one new client and open it. Choose **Connect to server** and enter the same private address as your web app. With the default setup, the server IP alone uses port 8787. Accept the HTTP warning only on a trusted private network. If you configured an HTTPS origin, use that full address. Sign in or pair using a code generated on the owner device under **Server & sync → Pair new device**.
+3. Verify your existing vaults. Save a disposable note, reopen offline, edit it and reconnect. Verify the edit in the browser. Only then add the other clients. Keep the old installation and backup until you are satisfied.
+4. **Use offline** opens a separate local workspace. For an intentional import use **Copy offline work** once per vault. Repeating the copy creates another vault. Avoid restoring over an existing vault. Empty Trash removes live files on sync. Backups and recovery copies stay separate.
 
 ## Roll back
 
-Close clients and save any new work separately. The original installation only contains data from before the switch. Keep the new directory for recovery. From the Beta 7 folder, with the same `old` variable as above, run the following commands.
+Close clients and save any new work separately. The original installation only contains data from before the switch. Keep the new directory for recovery. From the Beta 8 folder, with the same `old` variable as above, run the following commands.
 
 ```sh
 docker compose stop relay

@@ -31,8 +31,13 @@ def push(s,p):
     notes=obj['notes']
     original=before['data']['notes']
     moves={m['from']:m['to'] for m in obj['db'].get('noteMoves',[])}
+    purge=set(p.get('purge',[]))
+    deleting=[]
     retired=[]
     for old in original.keys()-notes.keys():
+        if old in purge:
+            deleting.append((s.safe(old,root),original[old]['text'].encode()))
+            continue
         target=moves.get(old)
         if target not in notes:raise ValueError('Missing destination for moved note')
         retired.append((s.safe(old,root),original[old]['text'].encode()))
@@ -48,6 +53,14 @@ def push(s,p):
     if meta:obj['db']['noteAnnotations']=meta
     s.save(jobs,root)
     s.save_workspace(dict(db=obj['db'],todoState=obj['todoState'],revision=workspace['revision']),state)
+    for path,raw in deleting:
+        if path.read_bytes()!=raw:raise ValueError('Note changed while deleting. Review changes.')
+        path.unlink()
+        folder=path.parent
+        while folder!=root and folder.is_relative_to(root):
+            try:folder.rmdir()
+            except OSError:break
+            folder=folder.parent
     # Keep a recovery copy before retiring an old path. Never overwrite a
     # newer external edit. Both paths survive if the external file changed.
     for path,raw in retired:

@@ -4,7 +4,44 @@ let demo=false,notes=[],current=null,editing=false,dirty=false,busy=false,dbProm
 const glyph=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'
 const paneIcon=glyph('M3 4h18v16H3zM10 4v16'),plus=glyph('M12 5v14M5 12h14'),docIcon=glyph('M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4')
 function tool(id,title,icon){return '<button class="plain" id="'+id+'" aria-label="'+title+'" title="'+title+'">'+icon+'</button>'}
-hub.innerHTML='<div id=workspace><aside id=shelf aria-label="Note navigator"><div class="row notebookBar"><select id=collection aria-label="Notebook"><option value=personal>My notes</option><option value=demo>Demo notebook</option></select>'+tool('createNote','New note',plus)+tool('hideTree','Hide sidebar',paneIcon)+'</div><div class=search>'+i('search')+'<input type=search id=findNotes aria-label="Search notes" placeholder="Search notes"></div><div class="row filesBar"><b>Files</b><span id=totalNotes></span><span class=grow></span>'+tool('foldAll','Collapse all folders','')+'</div><div id=tree></div><div class="row shelfFoot"><small id=locationNote class=mut>'+(disk?'Server folder':'Saved in this browser')+'</small><span class=grow></span>'+tool('refreshNotes','Refresh notes',glyph('M20 10a8 8 0 1 0-1 7M20 4v6h-6'))+tool('importBtn','Import notes',glyph('M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6'))+tool('exportNotes','Export ZIP',glyph('M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6'))+'</div></aside><div id=desk><div id=blank><div class=drop>'+folderIcon+'<h2>Drop a Markdown folder here</h2><p class=mut>Bring in your .md files and subfolders. Existing paths are skipped.</p><div class=row><button onclick="pick(true)">Choose folder</button><button onclick="pick(false)">Choose files</button></div></div></div><div id=paper hidden><div id=noteTools class=row><small class=mut id=crumb></small><input id=path placeholder="Folder/Note title.md" aria-label="Note path"><button id=noteMenu class=plain title="Note actions" aria-label="Note actions" hidden>•••</button><button id=cancelNote>Cancel</button>'+tool('downloadNote','Download Markdown',glyph('M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6'))+'<button id=previewNote>Preview</button><button id=editNote>'+glyph('M4 16 16 4l4 4L8 20H4zM13 7l4 4')+'Edit</button><button id=saveNote class=primary>Save</button></div><textarea id=md aria-label="Markdown text" placeholder="Write in Markdown…"></textarea><article id=reader></article><div class=info id=noteInfo></div></div></div></div><input id=folderPick type=file webkitdirectory multiple hidden><input id=filePick type=file multiple accept=".md,.markdown" hidden>'
+hub.innerHTML='<div id=workspace><aside id=shelf aria-label="Note navigator"><div class="row notebookBar"><select id=collection aria-label="Notebook"><option value=personal>My notes</option><option value=demo>Demo notebook</option></select>'+tool('createNote','New note',plus)+tool('hideTree','Hide sidebar',paneIcon)+'</div><div class=search>'+i('search')+'<input type=search id=findNotes aria-label="Search notes" placeholder="Search notes"></div><div class="row filesBar"><b>Files</b><span id=totalNotes></span><span class=grow></span>'+tool('foldAll','Collapse all folders','')+'</div><div id=tree></div><div class="row shelfFoot"><small id=locationNote class=mut>'+(replicaApp.local?'On this device':disk?'Server folder':'Saved in this browser')+'</small><span class=grow></span>'+tool('refreshNotes','Refresh notes',glyph('M20 10a8 8 0 1 0-1 7M20 4v6h-6'))+tool('importBtn','Import notes',glyph('M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6'))+tool('exportNotes','Export ZIP',glyph('M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6'))+'</div></aside><div id=desk><div id=blank><div class=drop>'+folderIcon+'<h2>Drop a Markdown folder here</h2><p class=mut>Bring in your .md files and subfolders. Existing paths are skipped.</p><div class=row><button onclick="pick(true)">Choose folder</button><button onclick="pick(false)">Choose files</button></div></div></div><div id=paper hidden><div id=noteTools class=row><small class=mut id=crumb></small><input id=path placeholder="Folder/Note title.md" aria-label="Note path"><button id=noteMenu class=plain title="Note actions" aria-label="Note actions" hidden>•••</button><button id=cancelNote>Cancel</button>'+tool('downloadNote','Download Markdown',glyph('M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6'))+'<button id=previewNote>Preview</button><button id=editNote>'+glyph('M4 16 16 4l4 4L8 20H4zM13 7l4 4')+'Edit</button><button id=saveNote class=primary>Save</button></div><textarea id=md aria-label="Markdown text" placeholder="Write in Markdown…"></textarea><article id=reader></article><div class=info id=noteInfo></div></div></div></div><input id=folderPick type=file webkitdirectory multiple hidden><input id=filePick type=file multiple accept=".md,.markdown" hidden>'
+// Preserve the original bytes of the leading YAML block, including BOM and line endings.
+function noteParts(text){
+ const raw=String(text??'')
+ const match=/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)(?:^---|^\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(raw)
+ if(match&&match.index===0){
+  try{
+   const data=jsyaml.load(match[1],{schema:jsyaml.CORE_SCHEMA})
+   if(data&&typeof data==='object'&&!Array.isArray(data))
+    return {head:match[0],yaml:match[1],body:raw.slice(match[0].length)}
+  }catch{}
+ }
+ return {head:raw.startsWith('\ufeff')?'\ufeff':'',yaml:'',body:raw.replace(/^\ufeff/,'')}
+}
+const noteBody=text=>noteParts(text).body
+function joinNote(original,body){
+ const {head}=noteParts(original)
+ return head+(head.endsWith('---')||head.endsWith('...')?'\n':'')+body
+}
+const properties=document.createElement('details')
+properties.id='properties'
+properties.innerHTML='<summary>Properties</summary><pre></pre>'
+$('noteTools').after(properties)
+function showProperties(){
+ const raw=noteParts(current.text).yaml
+ properties.open=false;properties.hidden=!raw
+ properties.querySelector('pre').textContent=raw
+}
+function restoreBook(entry){
+ db.notebooks=[...new Set([...(db.notebooks||[]),...(entry.removed||[])])]
+ db.bookTrash=(db.bookTrash||[]).filter(v=>v!==entry)
+ // An old note must not silently override work completed since deletion.
+ for(const v of todos())if(v.source&&entry.paths.some(p=>N(p,false)===v.source.note)){
+  const n=initialRelay.notes[v.source.note.slice(5)]
+  const check=n&&checklist(n.text).find(m=>m.label===v.source.label&&m.index>=0)
+  if(!check||check.done!==v.done){delete v.source;notify('Kept to-do status · checkbox sync detached')}
+ }
+}
 function inNoteTrash(path){return (db.bookTrash||[]).some(b=>b.paths.includes(path))}
 async function storeNotes(incoming,sample=demo){
  if(sample)return readWriteNotes(incoming,true)
@@ -55,7 +92,7 @@ function manageBooks(){
   closeDlg()
   if(demo&&db.demoDeleted){
    demo=false;history.replaceState(null,'',location.pathname+location.search+'#notes')
-   $('locationNote').textContent=disk?'Server folder':'Saved in this browser'
+   $('locationNote').textContent=replicaApp.local?'On this device':disk?'Server folder':'Saved in this browser'
    $('importBtn').hidden=false
   }
   bookOptions();$('findNotes').value='';collapsed.clear()
@@ -77,16 +114,17 @@ function manageBooks(){
     if(!await relayDialog({title:'Delete notebook?',detail:name,message:'Move '+paths.length+(paths.length===1?' note':' notes')+' to Deleted notebooks in Antlered Task. The original files stay in storage. Linked tasks and to-dos remain.',icon:'trash',danger:true,accept:'Delete notebook'}))return
     const removed=(db.notebooks||[]).filter(x=>folder?x===folder:paths.some(p=>p.startsWith(x+'/')))
     db.notebooks=(db.notebooks||[]).filter(x=>!removed.includes(x))
-    ;(db.bookTrash??=[]).push({name,paths,removed})
+    ;(db.bookTrash??=[]).push({name,paths,removed,at:date()})
     await refreshBooks('Notebook moved to trash')
    })
+   if(folder)host.lastChild.insertBefore(actionButton('Rename',()=>renameBook(folder,paths),'plain'),host.lastChild.lastChild)
   }
  }
  if(db.demoDeleted||db.bookTrash?.length){
   const h=document.createElement('h3');h.textContent='Deleted notebooks';host.append(h)
   if(db.demoDeleted&&inWork)row('Demo notebook','Restore',()=>{delete db.demoDeleted;refreshBooks('Demo notebook restored')})
   for(const entry of db.bookTrash||[])row(entry.name+' · '+entry.paths.length,'Restore',()=>{
-   db.notebooks=[...new Set([...(db.notebooks||[]),...(entry.removed||[])])];db.bookTrash=db.bookTrash.filter(v=>v!==entry);refreshBooks('Notebook restored')
+   restoreBook(entry);refreshBooks('Notebook restored')
   })
  }
  if(!host.childElementCount)host.textContent='No notebooks to delete.'
@@ -154,7 +192,7 @@ async function refreshNotes(){if(await canSwitch())runNotes(()=>reloadNotes())}
 function drawTree(){
 $('totalNotes').textContent=notes.length;$('exportNotes').disabled=!notes.length
 let query=$('findNotes').value.toLowerCase().trim(),root=new Map(),tree=$('tree');tree.replaceChildren()
-for(let n of notes){if(query&&!(n.path+' '+n.text).toLowerCase().includes(query))continue
+for(let n of notes){if(query&&!(n.path+' '+noteBody(n.text)).toLowerCase().includes(query))continue
 let node=root,parts=n.path.split('/'),name=parts.pop()
 if(selectedBook&&!demo)parts.shift()
 for(let f of parts){if(!node.has(f))node.set(f,new Map());node=node.get(f)}node.set(name,n)}
@@ -174,7 +212,7 @@ $('blank').hidden=!!current;$('paper').hidden=!current
 $('noteTools').classList.toggle('empty',!current)
 if(!current)return
 $('noteMenu').hidden=demo||!current.rev
-$('path').value=current.path;$('crumb').title=current.path;$('crumb').textContent=current.path.replace(/\.(md|markdown)$/i,'').split('/').join('  /  ');$('md').value=current.text;$('path').hidden=!editing||!!current.rev;$('crumb').hidden=!$('path').hidden
+$('path').value=current.path;$('crumb').title=current.path;$('crumb').textContent=current.path.replace(/\.(md|markdown)$/i,'').split('/').join('  /  ');showProperties();$('md').value=noteBody(current.text);$('path').hidden=!editing||!!current.rev;$('crumb').hidden=!$('path').hidden
 for(let k of ['cancelNote','saveNote','previewNote'])$(k).hidden=!editing
 $('downloadNote').hidden=$('editNote').hidden=editing
 setPreview(!editing);window.trialDisplay?.()
@@ -223,7 +261,7 @@ let path=$('path').value.trim();if(!path.match(/\.(md|markdown)$/i))path+='.md'
 if(!validPath(path))return relayNotice('Check the note name','Use a path like Projects/Meeting.md. Avoid hidden folders and empty names.').then(()=>$('path').focus())
 let text=$('md').value
 if(current.text.includes('\r\n'))text=text.replace(/\n/g,'\r\n')
-if(current.text.startsWith('\ufeff')&&!text.startsWith('\ufeff'))text='\ufeff'+text
+text=joinNote(current.text,text)
 runNotes(async()=>{await storeNotes([{path,text,rev:current.rev}]);$('findNotes').value='';await reloadNotes(path);notify('Note saved')})
 }
 $('saveNote').onclick=saveNote
@@ -284,7 +322,7 @@ async function switchBook(value){if(!enabled('notes'))return;if(value==='demo'&&
  selectedBook=value.startsWith('folder:')?value.slice(7):''
  demo=value==='demo'
  $('collection').value=value
- $('locationNote').textContent=demo?'Temporary edits':disk?'Server folder':'Saved in this browser'
+ $('locationNote').textContent=demo?'Temporary edits':replicaApp.local?'On this device':disk?'Server folder':'Saved in this browser'
  $('importBtn').hidden=demo
  $('findNotes').value=''
  current=null;dirty=editing=false;collapsed.clear()

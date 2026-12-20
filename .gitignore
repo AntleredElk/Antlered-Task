@@ -16,3 +16,5 @@ node_modules/
 owner-setup.txt
 .env.*
 !.env.example
+clients/*.exe
+clients/*.pkg.tar.zst

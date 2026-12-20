@@ -98,3 +98,6 @@ nav{gap:5px;margin-left:5px}#actions{gap:0}nav button{font-size:13px}
 #tree button,#tree summary{padding-block:7px}
 #notes #reader table{table-layout:fixed}
 }
+#properties{padding:6px clamp(14px,4vw,64px);color:var(--mut);font-size:13px;flex:none}
+#properties summary{cursor:pointer;width:max-content}
+#properties pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:20vh;overflow:auto;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink)}

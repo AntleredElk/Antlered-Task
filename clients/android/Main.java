@@ -13,20 +13,52 @@ public class Main extends Activity {
  ValueCallback<Uri[]> files;
  protected void onCreate(Bundle b){
   super.onCreate(b);
-  origin=getPreferences(0).getString("server","");
-  if(origin.isEmpty())setup();else open();
+  origin="https://antlered.invalid";
+  open();
  }
- void setup(){
-  final EditText field=new EditText(this);field.setHint("https://tasks.example.com");field.setSingleLine(true);
-  new AlertDialog.Builder(this).setTitle("Your Antlered Task server").setView(field).setMessage("Enter your own trusted HTTPS server address.").setPositiveButton("Connect",(d,i)->{
-   String url=field.getText().toString().trim().replaceFirst("/$","");
-   if(!url.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?")){Toast.makeText(this,"Use https:// followed by the server name",Toast.LENGTH_LONG).show();setup();return;}
-   origin=url;getPreferences(0).edit().putString("server",url).apply();open();
-  }).setOnCancelListener(d->finish()).show();
+ private final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private class Link {
+  @JavascriptInterface public void send(int id,String server,String path,String body){
+   io.execute(()->{
+    java.net.HttpURLConnection c=null;
+    try{
+     java.net.URI u=new java.net.URI(server);
+     String host=u.getHost();
+     if(host==null||u.getUserInfo()!=null||!u.getPath().isEmpty()||u.getQuery()!=null||u.getFragment()!=null)throw new IOException();
+     if(!"https".equals(u.getScheme())&&!("http".equals(u.getScheme())&&host.matches("(?:10|127|192\\.168|172\\.(?:1[6-9]|2[0-9]|3[01]))\\.[0-9.]+")&&host.matches("[0-9]+(?:\\.[0-9]+){3}")))throw new IOException();
+     if(!path.matches("/(?:api/vaults|sync/(?:pull|push)|account/(?:status|login|logout|setup|pair|issue|devices|revoke|profile))"))throw new IOException();
+     c=(java.net.HttpURLConnection)new java.net.URL(server+path).openConnection();
+     c.setInstanceFollowRedirects(false);c.setConnectTimeout(7000);c.setReadTimeout(23000);
+     c.setRequestProperty("Origin",server);
+     c.setRequestProperty("Content-Type","application/json");
+     c.setRequestProperty("X-Relay","notes");
+     SharedPreferences prefs=getPreferences(0);
+     String key="session:"+server;
+     if(prefs.contains(key))c.setRequestProperty("Cookie",prefs.getString(key,""));
+     if(!body.isEmpty()){
+      c.setRequestMethod("POST");c.setDoOutput(true);
+      try(OutputStream o=c.getOutputStream()){o.write(body.getBytes("UTF-8"));}
+     }
+     int status=c.getResponseCode();
+     String cookie=c.getHeaderField("Set-Cookie");
+     if(cookie!=null&&cookie.matches("(?:__Host-)?relay=.*"))prefs.edit().putString(key,cookie.split(";",2)[0]).commit();
+     try(InputStream in=status>=400?c.getErrorStream():c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+      byte[] buf=new byte[8192];int len;
+      if(in!=null)while((len=in.read(buf))!=-1)out.write(buf,0,len);
+      respond(id,status,out.toString("UTF-8"));
+     }
+    }catch(Exception ex){respond(id,0,"");}finally{if(c!=null)c.disconnect();}
+   });
+  }
+  void respond(int id,int status,String text){
+   String result="window.replyAndroid?.("+id+","+status+","+org.json.JSONObject.quote(text)+")";
+   runOnUiThread(()->{if(browser!=null&&!isFinishing())browser.evaluateJavascript(result,null);});
+  }
  }
+ protected void onDestroy(){io.shutdownNow();super.onDestroy();}
  boolean trusted(Uri u){return origin.equals(u.getScheme()+"://"+u.getEncodedAuthority());}
  void open(){
-  browser=new WebView(this);setContentView(browser);
+  browser=new WebView(this);setContentView(browser);browser.addJavascriptInterface(new Link(),"AndroidLink");
   browser.setOnApplyWindowInsetsListener((v,w)->{v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});
   WebSettings s=browser.getSettings();s.setJavaScriptEnabled(true);s.setUserAgentString(s.getUserAgentString()+" RelayAndroid/1");s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
   browser.setWebViewClient(new WebViewClient(){
@@ -36,10 +68,10 @@ public class Main extends Activity {
     return true;
    }
    public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
-    Uri u=req.getUrl();if(!trusted(u)||!"GET".equals(req.getMethod()))return null;
+    Uri u=req.getUrl();if(!trusted(u)||!"GET".equals(req.getMethod()))return new WebResourceResponse("text/plain","UTF-8",null);
     String path=u.getPath();if(path.equals("/"))path="/index.html";
-    if(!path.matches("/[a-zA-Z0-9_-]+\\.(js|css|html|svg|png)"))return null;
-    try{return new WebResourceResponse(path.endsWith(".png")?"image/png":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html","UTF-8",getAssets().open(path.substring(1)));}catch(Exception e){return null;}
+    if(!path.matches("/[a-zA-Z0-9_-]+\\.(js|css|html|svg|png)"))return new WebResourceResponse("text/plain","UTF-8",null);
+    try{WebResourceResponse result=new WebResourceResponse(path.endsWith(".png")?"image/png":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html","UTF-8",getAssets().open(path.substring(1)));result.setResponseHeaders(java.util.Collections.singletonMap("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'none'; object-src 'none'"));return result;}catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",null);}
    }
   });
   browser.setWebChromeClient(new WebChromeClient(){
@@ -64,7 +96,7 @@ public class Main extends Activity {
     startActivityForResult(intent,3);return true;
    }
   });
-  browser.loadUrl(origin+"/");
+  browser.loadUrl(origin+"/?launch=1");
  }
  void allowCamera(boolean ok){if(camera==null)return;if(ok)camera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else camera.deny();camera=null;}
  public void onRequestPermissionsResult(int i,String[] p,int[] g){allowCamera(g.length>0&&g[0]==0);}
@@ -89,6 +121,6 @@ public class Main extends Activity {
   browser.evaluateJavascript("Boolean(window.antleredBack && window.antleredBack())",value->{if(!"true".equals(value))showExitMenu();});
  }
  void showExitMenu(){
-  new AlertDialog.Builder(this).setTitle("Antlered Task").setItems(new String[]{"Return to Antlered Task","Change server","Close"},(d,i)->{if(i==1){getPreferences(0).edit().clear().commit();finish();}if(i==2)finish();}).show();
+  new AlertDialog.Builder(this).setTitle("Antlered Task").setItems(new String[]{"Return to Antlered Task","Close"},(d,i)->{if(i==1)finish();}).show();
  }
 }

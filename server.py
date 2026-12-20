@@ -85,6 +85,17 @@ def vault_paths(key):
     if any(path.is_symlink() for path in (home.parent,home,home/'notes',home/'.relay-workspace.json')):raise ValueError('Invalid vault path')
     return home/'.relay-workspace.json',home/'notes'
 def create_vault(payload):
+    if payload.get('action')=='purge':
+        import shutil
+        records=vaults()
+        key=payload.get('id','')
+        record=next((v for v in records if v['id']==key and v.get('deleted')),None)
+        if not record or not re.fullmatch('[a-f0-9]{32}',key):raise ValueError('Only deleted custom vaults can be purged.')
+        home=BASE/'vaults'/key
+        if home.parent.is_symlink() or home.is_symlink():raise ValueError('Invalid vault path')
+        if home.exists():shutil.rmtree(home)
+        api.atomic(REGISTRY,json.dumps([v for v in records if v is not record]).encode())
+        return {'removed':True}
     if payload.get('action')=='edit':
         records=vaults()
         record=next((r for r in records if r['id']==payload.get('id') and not r.get('deleted')),None)

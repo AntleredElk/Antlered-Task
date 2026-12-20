@@ -1,8 +1,8 @@
 # Antlered Task
 
-A self-hosted workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. No reminder schedule to maintain.
+A personal workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. Use it offline on one device or sync through a self-hosted server.
 
-**Beta 7** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
+**Beta 8** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
 
 ![Active requests with their next steps and time since the last update, shown with the optional winter landscape](docs/tasks.png)
 
@@ -18,12 +18,12 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 - **Vaults** separate collections such as work and personal projects. Choose which tools appear in each.
 - **Import and export** let you work with Excel, CSV and ODS files. [See column matching and limits](docs/guide.md#import-tasks).
 
-[Beta 7 changes and verification](docs/beta-7.md)
+[Beta 8 changes and verification](docs/beta-8.md)
 
 ## Everyday controls
 
-- **Tasks and Archive** → **⋯ → Move to trash** removes a task from the list. Go to **Settings → Trash** to restore it. Linked notes and to-dos stay available.
-- **Notes** → **•••** beside the filename lets you rename a note, move it by typing a folder path or put it in trash. Press Enter to finish a new filename. Note text autosaves.
+- **Tasks and Archive** → **⋯ → Move to trash** removes a task from the list. Open **Settings → Trash** to restore it, permanently delete selected items or empty the current vault’s Trash. Linked notes and to-dos stay available.
+- **Notes** → **•••** beside the filename lets you rename a note, move it by typing a folder path or put it in trash. Press Enter to finish a new filename. Note text autosaves. **Properties** reveals YAML metadata. The Map reads the note body.
 - **Vaults** → **Edit** changes a custom vault’s name and visible tools. The default Work vault stays fixed. Hiding a tool leaves its data intact.
 - **Map** → **Edit profile** lets you correct how a name appears on the map. Existing names remain aliases so past references stay connected. This leaves your original notes and task wording alone.
 - **Smaller screens** show compact rows below 1280 CSS pixels. Tap a row for the full action and history. Use Sort to change the order.
@@ -58,22 +58,24 @@ docker compose up -d --build --wait
 docker compose exec relay cat /data/owner-setup.txt
 ```
 
-Open [localhost:8787](http://localhost:8787) on the server or use its private address, such as `http://192.168.1.20:8787`. Enter the one-time setup code, choose a username and set a password of at least 12 characters. The code file disappears after setup. HTTP sends credentials in clear text. Set up HTTPS first if you plan to pair devices.
+Open [localhost:8787](http://localhost:8787) on the server or use its private address, such as `http://192.168.1.20:8787`. Enter the one-time setup code, choose a username and set a password of at least 12 characters. The code file disappears after setup. HTTP sends credentials in clear text. Use HTTPS when possible. Pairing also works on a trusted private LAN over HTTP.
 
 The short-lived `init` service prepares empty storage folders. Existing folders must be writable by the container user (UID and GID 1000 by default). Set `RELAY_UID` and `RELAY_GID` in `.env` to match their non-root owner if needed. The main service is called `relay` for compatibility with earlier versions. To check startup, run `docker compose ps -a` and `docker compose logs --tail=50 relay`.
 
 ## Devices and offline work
 
-Use the same trusted HTTPS address on every device. Open **Settings → Devices** to pair a device. Each paired device can read and edit all vaults.
+The installed apps open in their own window with all interface files bundled. Choose **Use offline**, **Scan QR code** or **Connect to server**. For a private LAN you can type a server IP such as `192.168.1.20`. The app uses HTTP port 8787 and asks for confirmation because this sends credentials and content in clear text. Prefer trusted HTTPS wherever possible.
 
 | Platform | How to start |
 | --- | --- |
 | Web | Open the server address in a modern browser. |
-| Windows x64 | Run the Edge launcher in `clients/Antlered-Task-Windows.exe`. |
-| Arch Linux | Install the Chromium launcher with `sudo pacman -U ./clients/relay-desktop-1.0.0beta7-1-any.pkg.tar.zst`. |
-| Android 9+ | Install `clients/Antlered-Task-Android.apk` and enter the server address. |
+| Windows x64 | Download the Beta 8 Setup EXE or launch the Portable EXE directly. |
+| Arch Linux x64 | Run `sudo pacman -U ./antlered-task-1.0.0beta8-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
+| Android 9+ | Install `clients/Antlered-Task-Android.apk` with a current Android System WebView. |
 
-The desktop launchers use browser storage. Android bundles the interface. Open each vault online first, then test reopening it offline before travelling. Active clients check for changes every four seconds and on reconnection. Keep the app open until it says **Synced**. Conflicting edits to the same field require review.
+Desktop binaries are separate release downloads. The source ZIP includes build scripts for all three clients. Windows and Arch packages are unsigned. The Android build has a separate beta package ID and signing key.
+
+Once connected, active clients check for changes every four seconds and on reconnection. Open your vaults online once, then test reopening offline before travelling. Keep the app open until it says **Synced**. Conflicting edits require review. To bring standalone data into a server, open **Server & sync → Copy offline work** after connecting. Each copy creates a new vault. The original remains local.
 
 [Device setup, signing and offline checks](docs/guide.md#add-devices)
 

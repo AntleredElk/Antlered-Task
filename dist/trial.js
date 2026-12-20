@@ -21,7 +21,7 @@ function flushDraft(manual){
   if(!validPath(path)||path.endsWith('/.md')||path==='.md'){statusDraft('Enter a note name to save');if(manual)$('path').focus();return}
   let text=draft.value
   if(n.text.includes('\r\n'))text=text.replace(/\n/g,'\r\n')
-  if(n.text.startsWith('\ufeff')&&!text.startsWith('\ufeff'))text='\ufeff'+text
+  text=joinNote(n.text,text)
   const saved={path,text,rev:n.rev,needs:structuredClone(n.needs||[])}
   $('path').readOnly=true
   try{await storeNotes([saved],false)}finally{$('path').readOnly=false}
@@ -51,10 +51,10 @@ async function leaveDraft(){
  if(!editing||!file||busy||!file.rev&&!dirty)return
  if(demo&&dirty){
   if(!file.rev)return saveSample()
-  const text=draft.value
+  const text=joinNote(file.text,draft.value)
   try{await storeNotes([{path:file.path,rev:file.rev,text}],true)}
   catch(e){$('noteInfo').textContent='Unsaved · '+e.message;return}
-  if(current!==file||draft.value!==text)return
+  if(current!==file||joinNote(file.text,draft.value)!==text)return
   file.text=text;dirty=false
  }
  const ratio=draft.scrollTop/Math.max(1,draft.scrollHeight-draft.clientHeight)
@@ -211,7 +211,7 @@ draft.addEventListener('focus',fitDraft)
 if(window.ResizeObserver)new ResizeObserver(fitDraft).observe($('paper'))
 $('previewNote').addEventListener('click',()=>requestAnimationFrame(fitDraft))
 function outsideDraft(target){
- return target instanceof Element&&!target.closest('#createNote,#md,#path,#needMenu,#needShelf,#noteTools button,dialog,[popover],#reader')&&!document.querySelector('dialog[open]')
+ return target instanceof Element&&!target.closest('#createNote,#md,#path,#needMenu,#needShelf,#properties,#noteTools button,dialog,[popover],#reader')&&!document.querySelector('dialog[open]')
 }
 function finishOutside(e){
  if(!notesOpen||!editing||busy||!outsideDraft(e.target))return
@@ -304,7 +304,7 @@ $('noteMenu').onclick=async()=>{
  $('movePath').value=old
  $('trashNote').onclick=async()=>{
   if(!await relayDialog({title:'Move note to trash?',detail:old,message:'Linked records stay in place. The Markdown file remains on disk. Restore from Settings → Trash.',accept:'Move to trash',danger:true}))return
-  ;(db.bookTrash??=[]).push({name:old,paths:[old],removed:[]})
+  ;(db.bookTrash??=[]).push({name:old,paths:[old],removed:[],single:true,at:date()})
   previous=null;closeDlg();save('Note moved to trash');await reloadNotes()
  }
  $('moveNote').onclick=async()=>{
@@ -315,17 +315,7 @@ $('noteMenu').onclick=async()=>{
   const files=initialRelay.notes
   if(!validPath(path)||Object.keys(files).some(k=>k.toLowerCase()===path.toLowerCase())||inNoteTrash(path))return relayNotice('Choose a different path','Use a new Markdown filename and check the folder name.')
   if(!files[old]||JSON.stringify(files[old])!==current.rev)return relayNotice('Note changed','Refresh before moving this note.')
-  files[path]=files[old];delete files[old]
-  const moves=db.noteMoves??=[]
-  for(const m of moves)if(m.to===old)m.to=path
-  db.noteMoves=moves.filter(m=>m.from!==old&&m.from!==path)
-  db.noteMoves.push({from:old,to:path})
-  const a=N(old,false),b=N(path,false),swap=k=>k===a?b:k
-  graph().edges=graph().edges.map(pair=>pair.map(swap))
-  if(graph().labels[a]){graph().labels[b]=graph().labels[a];delete graph().labels[a]}
-  for(const e of db.mapEdges||[]){e.a=swap(e.a);e.b=swap(e.b)}
-  for(const entry of db.taskTrash||[])entry.edges=entry.edges.map(swap)
-  for(const item of todos())if(item.source?.note===a)item.source.note=b
+  moveFile(old,path)
   previous=null;removed=null;selectedBook='';$('findNotes').value=''
   closeDlg();save('Note moved');await reloadNotes(path)
  }
@@ -341,4 +331,37 @@ window.antleredBack=()=>{
  if(notesOpen&&editing){leaveDraft();return true}
  if(document.querySelector('#box textarea')?.changed){notify('Save the inline edit before leaving');return true}
  return false
+}
+
+function moveFile(old,path){
+ const files=initialRelay.notes
+  files[path]=files[old];delete files[old]
+  const moves=db.noteMoves??=[]
+  for(const m of moves)if(m.to===old)m.to=path
+  db.noteMoves=moves.filter(m=>m.from!==old&&m.from!==path)
+  db.noteMoves.push({from:old,to:path})
+  const a=N(old,false),b=N(path,false),swap=k=>k===a?b:k
+  graph().edges=graph().edges.map(pair=>pair.map(swap))
+  if(graph().labels[a]){graph().labels[b]=graph().labels[a];delete graph().labels[a]}
+  for(const e of db.mapEdges||[]){e.a=swap(e.a);e.b=swap(e.b)}
+  for(const entry of db.taskTrash||[])entry.edges=entry.edges.map(swap)
+  for(const item of todos())if(item.source?.note===a)item.source.note=b
+
+ for(const e of db.todoTrash||[]){
+  walkItems([e.t],v=>{if(v.source?.note===a)v.source.note=b})
+  e.edges=e.edges.map(pair=>pair.map(swap))
+ }
+}
+async function renameBook(folder,paths){
+ const name=await relayDialog({title:'Rename notebook',field:'New name',detail:folder,message:'Move '+paths.length+' notes and their app links. Update handwritten Markdown links separately.',accept:'Rename'})
+ if(!name||name===folder)return
+ const taken=['My notes','Demo notebook',...bookFolders,...(db.bookTrash||[]).map(b=>b.name.replace(/\/$/,''))]
+ if(name.includes('/')||!validPath(name+'/a.md')||taken.some(k=>k.toLowerCase()===name.toLowerCase()))return relayNotice('Name unavailable','Use a unique notebook name without slashes.')
+ const pairs=paths.map(p=>[p,name+p.slice(folder.length)])
+ const occupied=new Set(Object.keys(initialRelay.notes).map(p=>p.toLowerCase()))
+ if(pairs.some(([a,b])=>!initialRelay.notes[a]||occupied.has(b.toLowerCase())))return relayNotice('Unable to rename','Check for duplicate paths and try again.')
+ for(const [before,after] of pairs)moveFile(before,after)
+ db.notebooks=[...new Set([...(db.notebooks||[]).filter(n=>n!==folder),name])]
+ if(selectedBook===folder)selectedBook=name
+ previous=null;removed=null;closeDlg();bookOptions();save('Notebook renamed');await reloadNotes()
 }

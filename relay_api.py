@@ -128,10 +128,12 @@ def call(server,name,args,mode):
     if writing and args['workspace_revision']!=revision:raise Conflict('Workspace changed. Read again before writing.')
     db=state['db']; items=state['todoState']['items']
     graph=db.setdefault('connections',dict(edges=[],labels={}))
+    hidden={'note:'+path for entry in db.get('bookTrash',[]) for path in entry.get('paths',[])}
     records={'task:'+t['id']:t for t in db['tasks']}
     records.update({'todo:'+t['id']:t for t in walk(items)})
     def resolve(ref,kind=None):
         require(ref)
+        if ref in hidden:raise ValueError('Note is in Trash')
         if kind and not ref.startswith(kind+':'):raise ValueError('Expected '+kind+' reference')
         if ref.startswith('note:') and ref not in records:
             p=server.safe(ref[5:])
@@ -140,7 +142,7 @@ def call(server,name,args,mode):
             records[ref]=dict(path=ref[5:],text=content.decode(),rev=server.rev(content))
         if ref not in records:raise ValueError('Unknown reference')
         return records[ref]
-    def links(ref):return [e[1] if e[0]==ref else e[0] for e in graph['edges'] if ref in e and all(permitted(k) for k in e)]
+    def links(ref):return [e[1] if e[0]==ref else e[0] for e in graph['edges'] if ref in e and all(permitted(k) and k not in hidden for k in e)]
     def attach(a,b):
         resolve(b)
         if a==b:raise ValueError('Cannot self-link')
@@ -170,7 +172,7 @@ def call(server,name,args,mode):
         return result(ref=ref,record=data,links=links(ref),tags=graph['labels'].get(ref,[]))
     if name=='search':
         kind=args.get('kind','all');q=args.get('query','').casefold().strip()
-        if 'note.read' in mode and kind in ('note','all'):records.update({'note:'+n['path']:n for n in server.scan()})
+        if 'note.read' in mode and kind in ('note','all'):records.update({'note:'+n['path']:n for n in server.scan() if 'note:'+n['path'] not in hidden})
         hits=[]
         for k,t in records.items():
             typ=k.split(':')[0]

@@ -77,6 +77,9 @@ th.setAttribute('aria-sort',active?(dir==='asc'?'ascending':'descending'):'none'
 th.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();order(c[j]);$('box').querySelectorAll('th')[j].focus()}}
 })
 window.renderArchive?.()
+ if(!notesOpen&&!todoOpen&&enabled('tasks')&&visibleTasks.length&&!$('box').classList.contains('doneArchive')){
+  const b=document.createElement('button');b.title='Select tasks';b.setAttribute('aria-label',b.title);b.innerHTML=i('check')+' Select';b.onclick=selectTasks;$('buttons').append(b)
+ }
 if(inlineDraft){
  const {id,k,value}=inlineDraft
  const cell=[...$('box').querySelectorAll('td[data-field]')].find(c=>c.dataset.field===k&&c.parentElement.dataset.taskId===id)
@@ -242,37 +245,115 @@ $('update').onclick=()=>commit(true);if(id)$('correct').onclick=()=>commit(false
 async function trashTask(t){
  if(inlineDraft?.id===t?.id||$('box').querySelector('textarea')?.changed)return notify('Finish your inline edit first');if(!t||!await relayDialog({title:'Move task to trash?',detail:t.request,message:'Linked notes and to-dos stay in place. Restore from Settings → Trash.',accept:'Move to trash',danger:true}))return
  previous=null
+ removeTask(t)
+ closeDlg();save('Moved to trash')
+}
+function detachKeys(keys){
+ const gone=k=>keys.has(k)
+ const g=graph()
+ g.edges=g.edges.filter(e=>!e.some(gone))
+ for(const k of keys)delete g.labels[k]
+ for(const [k,v] of Object.entries(g.steps||{}))if(gone(k)||gone(v))delete g.steps[k]
+ if(db.mapEdges)db.mapEdges=db.mapEdges.filter(e=>!gone(e.a)&&!gone(e.b))
+ for(const e of db.taskTrash||[]){e.edges=e.edges.filter(k=>!gone(k));if(gone(e.step))delete e.step}
+ const clean=v=>{if(v.source&&gone(v.source.note))delete v.source}
+ for(const v of todos())clean(v)
+ for(const e of db.todoTrash||[]){
+  walkItems([e.t],clean);e.edges=e.edges.filter(pair=>!pair.some(gone))
+  for(const k of keys)delete e.steps[k]
+ }
+}
+function removeTask(t){
  const key=T(t),edges=adjacent(key),step=graph().steps?.[key]
  ;(db.taskTrash??=[]).push({id:t.id,task:t,edges,step,at:date()})
  for(const other of edges)disconnect(key,other)
  db.tasks=all().filter(v=>v!==t)
- closeDlg();save('Moved to trash')
+}
+function selectTasks(){
+ show('Move tasks to trash','<p>Choose from the current view. Linked notes and to-dos stay in place.</p><div class="row wrap"><button id="pickAll">Select all</button><button id="lastBatch">Latest import</button></div><div id="batchList"></div><button class="primary" id="batchTrash">Move to trash</button>')
+ const rows=visibleTasks.slice(),batch=all().filter(t=>t.importBatch).map(t=>t.importBatch).sort().at(-1)
+ const m=new Map()
+ for(const t of rows){
+  const label=document.createElement('label'),c=document.createElement('input')
+  c.type='checkbox';label.append(c,document.createTextNode(' '+t.requester+' · '+t.request));$('batchList').append(label);m.set(t,c)
+ }
+ $('lastBatch').hidden=!batch||!rows.some(t=>t.importBatch===batch)
+ $('pickAll').onclick=()=>{for(const c of m.values())c.checked=true}
+ $('lastBatch').onclick=()=>{for(const [t,c] of m)c.checked=t.importBatch===batch}
+ $('batchTrash').onclick=async()=>{
+  const list=rows.filter(t=>m.get(t).checked)
+  if(!list.length||!await relayDialog({title:'Move '+list.length+' tasks to trash?',message:'Restore them from Settings → Trash.',accept:'Move to trash',danger:true}))return
+  previous=null;list.forEach(removeTask);closeDlg();save('Moved to trash')
+ }
 }
 function trashList(){
- show('Trash','<div id="bin"></div>')
- const box=$('bin')
- for(const entry of db.taskTrash||[]){
-  const t=entry.task
-  const row=document.createElement('p');row.textContent=t.requester+' · '+t.request+' '
-  row.append(actionButton('Restore task',()=>{
-   if(task(t.id))return notify('Task already exists')
-   db.tasks.push(t)
-   for(const other of entry.edges)if(other.startsWith('note:')||other.startsWith('demo:')||getTodo(other)||getTask(other))connect(T(t),other)
-   if(entry.step&&getTodo(entry.step))setStep(t,getTodo(entry.step))
-   db.taskTrash=db.taskTrash.filter(x=>x!==entry);previous=null;save('Task restored');trashList()
-  }));box.append(row)
+ if(dirty||busy||editing||inlineDraft||$('box').querySelector('textarea')?.changed)return relayNotice('Finish editing','Save or close your draft before managing Trash.')
+ show('Trash','<p class="mut" id="trashScope"></p><div id="bin"></div><div class="row wrap"><button id="purgeChecked">Delete selected</button><button id="emptyTrash" class="danger">Empty Trash</button></div><div id="vaultTrash"></div>')
+ $('trashScope').textContent=vault.name+' · Deleted items'
+ const box=$('bin'),entries=[]
+ function add(kind,title,entry,restore){
+  const row=document.createElement('div'),c=document.createElement('input'),name=document.createElement('label'),actions=document.createElement('div')
+  row.className='binRow';c.type='checkbox';c.setAttribute('aria-label','Select '+title)
+  name.append(c,document.createTextNode(' '+title))
+  const meta=document.createElement('small');meta.textContent=kind+(entry.at?' · '+stamp(entry.at):'')
+  const item={entry,title,kind,c};entries.push(item)
+  actions.append(actionButton(kind==='Task'?'Restore task':kind==='To-do'?'Restore to-do':'Restore notes',restore,'plain'),actionButton('Delete permanently',()=>purge([item]),'plain danger'))
+  c.onchange=()=>$('purgeChecked').disabled=!entries.some(x=>x.c.checked)
+  row.append(name,meta,actions);box.append(row)
  }
- for(const entry of db.bookTrash||[]){
-  const row=document.createElement('p');row.textContent=entry.name+' '
-  row.append(actionButton('Restore notes',async()=>{
-   db.bookTrash=db.bookTrash.filter(x=>x!==entry)
-   db.notebooks=[...new Set([...(db.notebooks||[]),...(entry.removed||[])])]
-   bookOptions();if(notesOpen)await reloadNotes();save('Notes restored');trashList()
-  }));box.append(row)
+ async function refresh(msg){
+  previous=null;removed=null;bookOptions();save(msg)
+  if(todoOpen)drawTodos()
+  if(notesOpen)await reloadNotes()
+  await $('atlas')?.refreshData?.();trashList()
  }
- if(!box.children.length)box.textContent='Trash is empty'
+ for(const e of db.taskTrash||[])add('Task',e.task.requester+' · '+e.task.request,e,async()=>{
+  const t=e.task
+  if(task(t.id))return notify('Task already exists')
+  db.tasks.push(t)
+  for(const other of e.edges)if(other.startsWith('note:')||other.startsWith('demo:')||getTodo(other)||getTask(other))connect(T(t),other)
+  if(e.step&&getTodo(e.step))setStep(t,getTodo(e.step))
+  db.taskTrash=db.taskTrash.filter(x=>x!==e);await refresh('Task restored')
+ })
+ for(const e of db.todoTrash||[])add('To-do',e.t.text,e,()=>{restoreTodo(e);trashList()})
+ for(const e of db.bookTrash||[])add(e.single?'Note':'Notebook',e.name+(e.single?'':' · '+e.paths.length+' notes'),e,async()=>{
+  restoreBook(e);await refresh('Notes restored')
+ })
+ async function purge(list){
+  if(!list.length)return
+  const count=list.reduce((n,x)=>n+(x.entry.paths?.length||0),0)
+  if(!await relayDialog({title:'Delete permanently?',detail:list.length===1?list[0].title:list.length+' items in '+vault.name,
+   message:(count?'This removes '+count+' Markdown file(s) from live storage. ':'')+'Nested items are included. This cannot be undone. Existing backups stay unchanged.',danger:true,accept:'Delete permanently'}))return
+  const keys=new Set(),paths=new Set()
+  for(const {entry:e,kind} of list){
+   if(kind==='Task'){
+    keys.add(T(e.task));delete db.rfUndo?.[e.id];delete db.rfTypesUndo?.[e.id]
+   }else if(kind==='To-do')walkItems([e.t],t=>keys.add(D(t)))
+   else for(const path of e.paths){paths.add(path);keys.add(N(path,false));delete initialRelay.notes[path]}
+  }
+  const victims=new Set(list.map(x=>x.entry))
+  for(const k of ['taskTrash','todoTrash','bookTrash'])if(db[k])db[k]=db[k].filter(x=>!victims.has(x))
+  if(paths.size){
+   if(db.noteMoves)db.noteMoves=db.noteMoves.filter(m=>{if(!paths.has(m.to))return true;paths.add(m.from);return false})
+   replicaApp.retire([...paths])
+  }
+  detachKeys(keys);await refresh('Deleted from this device')
+ }
+ if(!entries.length)box.textContent='Trash is empty'
+ $('emptyTrash').disabled=!entries.length;$('purgeChecked').disabled=true
+ $('emptyTrash').onclick=()=>purge(entries)
+ $('purgeChecked').onclick=()=>purge(entries.filter(x=>x.c.checked))
+ const deleted=vaultRecords().filter(x=>x.deleted)
+ if(deleted.length){
+  const title=document.createElement('h3');title.textContent='Deleted vaults · separate from Empty Trash';$('vaultTrash').append(title)
+  for(const v of deleted){
+   const row=document.createElement('div');row.className='binRow';row.textContent=v.name
+   row.append(actionButton('Restore',()=>changeVault(v,false)),actionButton('Delete permanently',()=>purgeVault(v),'plain danger'))
+   $('vaultTrash').append(row)
+  }
+ }
 }
-function menu(id){let t=task(id);show(t.requester,'<div class=menu>'+['Open task',closed(t)?'':'Duplicate task',t.urgent?'Clear urgency':'Mark urgent',t.samples?'Clear samples':'Mark samples outstanding',closed(t)?'Reopen task':'Complete task','Move to trash'].map((s,j)=>!s?'':'<button onclick="act(\''+id+'\','+j+')">'+s+'</button>').join('')+'</div>')}
+function menu(id){let t=task(id);show(t.requester,'<div class=menu>'+['Open task',closed(t)?'':'Duplicate task',closed(t)?'':t.urgent?'Clear urgency':'Mark urgent',closed(t)?'':t.samples?'Clear samples':'Mark samples outstanding',closed(t)?'Reopen task':'Complete task','Move to trash'].map((s,j)=>!s?'':'<button onclick="act(\''+id+'\','+j+')">'+s+'</button>').join('')+'</div>')}
 async function act(id,j){if(j===5)return trashTask(task(id));if(j<2)return edit(id,j==1);let t=task(id),snapshot=checkpoint();if(j==4&&!closed(t)&&!await finishSteps(t,{...t,status:'Completed'},false))return;before(snapshot);if(j==2)t.urgent=!t.urgent;if(j==3)t.samples=!t.samples;if(j==4){t.history.push(snap(t));t.updated=date();t.status=closed(t)?'To do':'Completed';recordClosure(t,t.status,t.updated);if(closed(t)){t.closedAt=t.updated}else delete t.closedAt}closeDlg();save('Task saved')}
 async function rfPanel(id){
  const t=task(id)
@@ -307,7 +388,7 @@ async function rfPanel(id){
   t.confirmed=at;closeDlg();save('RF marked updated')
  }
 }
-function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Devices</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
+function settings(){show('Settings and data','<div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Server &amp; sync</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
 function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState,vaultNotes:initialRelay.notes},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
 async function restore(){try{let b=JSON.parse(await $('file').files[0].text());if(!Array.isArray(b.columns)||!b.columns.length||!b.tasks.every(t=>/^[\da-f-]+$/.test(t.id)&&typeof t.id=='string'&&Array.isArray(t.history)&&[t,...t.history].every(r=>statuses.includes(r.status)&&rfTypes.includes(r.rf)&&Array.isArray(r.parts)&&typeof r.requester=='string'&&typeof r.opened=='string'&&typeof r.updated=='string'&&[r.updated,r.opened,r.confirmed].every(x=>typeof x=='string'&&(!x||/^\d{4}-\d\d-\d\d(T[0-9:.]+Z)?$/.test(x)))))||!b.columns.every(k=>cols.includes(k))||!Object.values(b.width).every(Number.isFinite)||typeof b.sort!='string'||!Array.isArray(b.saved))throw Error();if(b.todoBackup){
  function valid(items){return Array.isArray(items)&&items.every(v=>typeof v.text==='string'&&typeof v.id==='string'&&valid(v.children))}
@@ -321,7 +402,9 @@ if(b.vaultNotes){
  }
  if(Object.keys(initialRelay.notes).some(path=>!Object.hasOwn(b.vaultNotes,path)))return relayNotice('Use an empty vault','This vault contains other notes. Restore into a new vault to keep them safe.')
 }
+if(queued||writing||dirty||writeFailed||inlineDraft||$('box').querySelector('textarea')?.changed)return relayNotice('Finish saving first','Close the draft or export the current workspace before restoring.')
 if(await relayDialog({title:'Restore backup?',icon:'undo',danger:true,accept:'Restore backup',message:b.vaultNotes?'Replace the contents of this vault including notes and links? Export the current vault first.':b.todoBackup?'Replace tasks, to-dos, links and preferences? Notes stay separate.':'Replace tasks and preferences? Existing links and to-dos will be kept.'})){
+ await replicaApp.checkpointRestore()
  if(b.vaultNotes){Object.assign(initialRelay.notes,b.vaultNotes);delete b.vaultNotes}
  if(b.todoBackup){todoState=b.todoBackup;removed=null;delete b.todoBackup;saveTodos()}else b.connections??=db.connections
  db=b;previous=null;closeDlg();bookOptions();if(notesOpen)await reloadNotes();if(todoOpen)drawTodos();$('atlas')?.refreshData?.();save('Restored')}}catch{await relayNotice('Couldn’t restore backup','Choose a valid Antlered Task JSON backup.')}}

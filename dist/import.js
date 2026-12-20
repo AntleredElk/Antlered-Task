@@ -229,8 +229,9 @@ const taskImport=(()=>{
    if(!list.length)return
    apply.disabled=true
    const snapshot=checkpoint()
+   const importBatch=new Date().toISOString()
    for(const x of list){
-    const t={...x.task,id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')}
+    const t={...x.task,importBatch,id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')}
     all().push(t)
     if(x.tags.length)graph().labels[T(t)]=x.tags
    }

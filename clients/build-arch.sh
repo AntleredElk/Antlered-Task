@@ -1,43 +1,47 @@
 #!/bin/sh
 set -eu
-d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
-mkdir -p "$d/usr/bin" "$d/usr/share/applications"
-cat > "$d/usr/bin/relay" <<'END'
-#!/bin/sh
-set -eu
-f="${XDG_CONFIG_HOME:-$HOME/.config}/relay/server"
-if [ ! -s "$f" ] || [ "${1:-}" = "--setup" ];then
- while true;do
- url=$(zenity --entry --title="Antlered Task" --text='Your Antlered Task HTTPS server address')
- printf '%s\n' "$url" | grep -Eq '^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$' && break
- zenity --error --text='Use a trusted HTTPS server address.'
- done
- mkdir -p "$(dirname "$f")"
- printf '%s\n' "$url" > "$f"
-fi
-exec chromium --app="$(cat "$f")"
-END
-chmod 755 "$d/usr/bin/relay"
-mkdir -p "$d/usr/share/pixmaps"
-install -m644 cut.png "$d/usr/share/pixmaps/antlered-task.png"
-cat > "$d/usr/share/applications/relay.desktop" <<'END'
+cd "$(dirname "$0")"
+. ./stage.sh
+mv "$payload/electron" "$payload/antlered-task"
+mkdir -p "$work/usr/bin" "$work/usr/share/applications" "$work/usr/share/pixmaps"
+ln -s /opt/antlered-task/antlered-task "$work/usr/bin/antlered-task"
+cp cut.png "$work/usr/share/pixmaps/antlered-task.png"
+cat > "$work/usr/share/applications/antlered-task.desktop" <<'ENTRY'
 [Desktop Entry]
-Type=Application
 Name=Antlered Task
-Exec=relay
+Exec=/opt/antlered-task/antlered-task %U
 Icon=antlered-task
-Categories=Office;
-END
-cat > "$d/.PKGINFO" <<END
-pkgname = relay-desktop
-pkgbase = relay-desktop
-pkgver = 1.0.0beta7-1
-pkgdesc = Antlered Task desktop launcher
-arch = any
-size = $(du -sb "$d/usr"|cut -f1)
+Type=Application
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=antlered-task
+ENTRY
+cat > "$work/.PKGINFO" <<INFO
+pkgname = antlered-task
+pkgbase = antlered-task
+pkgver = 1.0.0beta8-1
+pkgdesc = Antlered Task offline desktop client
 builddate = $(date +%s)
-depend = chromium
-depend = zenity
-END
-tar --owner=root --group=root --zstd -cf relay-desktop-1.0.0beta7-1-any.pkg.tar.zst -C "$d" .PKGINFO usr
+packager = Antlered Task
+size = $(du -sb "$work"|cut -f1)
+arch = x86_64
+license = custom
+depend = gtk3
+depend = nss
+depend = alsa-lib
+depend = libxss
+depend = libxtst
+depend = libxkbcommon
+depend = libdrm
+depend = mesa
+depend = libxcomposite
+depend = dbus
+depend = libcups
+depend = libxrandr
+depend = libxdamage
+depend = libxfixes
+depend = libxcb
+depend = nspr
+depend = libsecret
+INFO
+tar --owner=root --group=root --zstd -cf "$out/antlered-task-1.0.0beta8-1-x86_64.pkg.tar.zst" -C "$work" .PKGINFO opt usr

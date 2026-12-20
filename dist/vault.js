@@ -88,7 +88,7 @@ async function switchVault(id){
  await replicaApp.flush();location.assign(location.pathname+(id==='work'?'':'?vault='+encodeURIComponent(id)))
 }
 async function vaultMenu(){
- if(navigator.onLine)try{const r=await fetch('/api/vaults');if(r.ok)initialRelay.vaults=await r.json()}catch{}
+ if(replicaApp.local||navigator.onLine)try{const r=await replicaApp.vaultRequest('/api/vaults');if(r.ok)initialRelay.vaults=await r.json()}catch{}
  show('Vaults','<div id="vaultList"></div><button id="addVault" class="primary">＋ New vault</button>')
  for(const v of knownVaults()){
   const b=actionButton('',()=>switchVault(v.id),'vaultChoice')
@@ -111,7 +111,7 @@ async function vaultMenu(){
   for(const v of trash){
    const row=document.createElement('div');row.className='vRow'
    const name=document.createElement('b');name.textContent=v.name
-   row.append(name,actionButton('Restore',()=>changeVault(v,false),'plain'))
+   row.append(name,actionButton('Restore',()=>changeVault(v,false),'plain'),actionButton('Delete permanently',()=>purgeVault(v),'plain danger'))
    fold.append(row)
   }
   $('vaultList').append(fold)
@@ -139,7 +139,7 @@ function newVault(existing=null){
   try{
    let v={name,features,id:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
    if(window.initialRelay){
-    const r=await fetch('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify(existing?{name,features,id:existing.id,action:'edit'}:{name,features})})
+    const r=await replicaApp.vaultRequest('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify(existing?{name,features,id:existing.id,action:'edit'}:{name,features})})
     if(!r.ok)throw Error(await r.text())
     v=await r.json()
    }else localStorage.setItem(vaultListKey,JSON.stringify([...vaultRecords(),v]))
@@ -160,13 +160,23 @@ function visibleRef(k){
  return prefix==='demo'?inWork&&!db.demoDeleted&&enabled('notes'):enabled(({task:'tasks',note:'notes',todo:'todo'})[prefix])
 }
 
+async function purgeVault(v){
+ if(v.id==='work'||!v.deleted)return
+ if(replicaApp.pendingVault(v.id))return relayNotice('Unsynced vault','Restore and sync this vault before deleting it.')
+ if(!await relayDialog({title:'Permanently delete this vault?',detail:v.name,message:'Every task, note, to-do and file in this vault will be removed. This cannot be undone. Sync other devices first.',danger:true,accept:'Delete permanently'}))return
+ try{
+  const r=await replicaApp.vaultRequest('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify({action:'purge',id:v.id})})
+  if(!r.ok)throw Error('Restore or refresh the vault list and retry.')
+  await replicaApp.forgetVault(v.id);await vaultMenu()
+ }catch(e){relayNotice('Could not delete vault',e.message)}
+}
 async function changeVault(v,remove){
  const here=v.id===vault.id
  if(here&&(dirty||busy||writing||queued||writeFailed))return relayNotice('Unsaved changes','Finish saving your work before deleting this vault.')
  if(remove&&!await relayDialog({title:'Delete vault?',detail:v.name,message:'This vault and its contents will move to Deleted vaults. You can restore them at any time.'+(here?' Antlered Task will switch to Work.':''),danger:true,icon:'trash',accept:'Delete vault'}))return
  try{
   if(window.initialRelay){
-   const res=await fetch('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify({id:v.id,action:remove?'delete':'restore'})})
+   const res=await replicaApp.vaultRequest('/api/vaults',{method:'POST',headers:{'Content-Type':'application/json','X-Relay':'notes'},body:JSON.stringify({id:v.id,action:remove?'delete':'restore'})})
    if(!res.ok)throw Error(await res.text())
   }else{
    const list=vaultRecords(),record=list.find(x=>x.id===v.id)

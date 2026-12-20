@@ -1,11 +1,113 @@
 const replicaApp=(()=>{
  const el=id=>document.getElementById(id),copy=structuredClone,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+ const native=!!(window.antleredDevice||window.AndroidLink)
+ const chosen=native?localStorage.getItem('antlered.connection'):null
+ const local=chosen==='local',slot=native?'profile:'+chosen:'owner'
+ let endpoint=local?'':chosen
+ function address(value){
+  const raw=value.trim()
+  if(!raw)throw Error('Enter a server IP or HTTPS address.')
+  const u=new URL(raw.includes('://')?raw:(/^\d+\./.test(raw)?'http://'+raw:'https://'+raw))
+  if(u.username||u.password||u.pathname!=='/'||u.search||u.hash||!['https:','http:'].includes(u.protocol))throw Error('Use the server address without a path.')
+  if(u.protocol==='http:'){
+   if(!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(u.hostname)||!/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname))throw Error('HTTP is limited to private IPv4 addresses. Use HTTPS for hostnames.')
+   if(!u.port&&!/:80\/?$/.test(raw))u.port='8787'
+  }
+  return u.origin
+ }
+ const calls=new Map()
+ let serial=0
+ window.replyAndroid=(id,status,text)=>{calls.get(id)?.({status,text});calls.delete(id)}
+ async function transport(path,options={}){
+  if(!native)return fetch(path,options)
+  if(!endpoint)throw Error('Choose a server first.')
+  const body=options.body??null
+  const r=window.antleredDevice?await antleredDevice.request(endpoint,path,body):await new Promise((resolve,reject)=>{
+   const n=++serial
+   calls.set(n,resolve)
+   AndroidLink.send(n,endpoint,path,body||'')
+   setTimeout(()=>{if(calls.delete(n))reject(Error('Server timeout'))},35000)
+  })
+  if(!r.status)throw Error('Could not reach server. Check the address and network.')
+  return new Response(r.text,{status:r.status})
+ }
+ function emptyVault(){
+  return {local:{db:{tasks:[],columns:['requester','supplier','request','action','next','status','idle'],width:{},saved:[],sort:'default',dark:false},todoState:{items:[],expanded:false},notes:{}}}
+ }
+ async function vaultRequest(path,options){
+  if(!local)return transport(path,options)
+  const answer=(obj,status=200)=>new Response(JSON.stringify(obj),{status})
+  if(!options)return answer(store.vaults)
+  const x=JSON.parse(options.body),record=store.vaults.find(v=>v.id===x.id)
+  let res=record
+  if(!x.action){
+   res={...x,id:crypto.randomUUID().replaceAll('-','')};store.vaults.push(res);store.v[res.id]=emptyVault()
+  }else if(!record)return answer('Unknown vault',404)
+  else if(x.action==='purge'&&record.deleted){
+   delete store.v[x.id];store.vaults=store.vaults.filter(v=>v!==record)
+  }else if(x.action==='edit')Object.assign(record,{name:x.name,features:x.features})
+  else record.deleted=x.action==='delete'
+  initialRelay.vaults=store.vaults;await persist();return answer(res)
+ }
+ function selectProfile(value){
+  if(value)localStorage.setItem('antlered.connection',value)
+  else localStorage.removeItem('antlered.connection')
+  location.replace('/?launch=1')
+ }
+ function welcome(){
+  const area=document.createElement('div');area.id='begin'
+  area.innerHTML='<p>Keep your work on this device or connect to your own server.</p><label>Server address<input id="address" placeholder="192.168.1.20:8787 or https://…" autocomplete="off"></label><label id="risk" hidden><input type="checkbox"> I trust this private network. HTTP sends my sign-in and data unencrypted.</label><button class="primary" type="button" id="join">Connect to server</button><button type="button" id="readQR">Scan QR code</button><button type="button" id="standalone">Use offline</button>'
+  el('tell').hidden=true;el('tell').after(area)
+  const addr=el('address'),risk=el('risk')
+  addr.oninput=()=>{risk.querySelector('input').checked=false;try{risk.hidden=!address(addr.value).startsWith('http:')}catch{risk.hidden=true}}
+  el('standalone').onclick=()=>selectProfile('local')
+  el('readQR').onclick=()=>el('scanQR').click()
+  addr.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('join').click()}}
+  el('join').onclick=async()=>{
+   try{
+    stopCam();el('errorText').textContent=''
+    endpoint=address(addr.value)
+    if(endpoint.startsWith('http:')&&!risk.querySelector('input').checked){risk.hidden=false;throw Error('Review the HTTP warning to continue.')}
+    el('join').disabled=true
+    const status=await api('/account/status')
+    if(typeof status.authenticated!=='boolean')throw Error('This address did not return an Antlered Task server.')
+    if(status.authenticated)return selectProfile(endpoint)
+    localStorage.setItem('antlered.pending',endpoint)
+    area.hidden=true;el('tell').hidden=false
+    gate(status.setup?'setup':el('passcode').value?'pair':'login')
+    const back=document.createElement('button');back.type='button';back.textContent='Back';back.onclick=()=>location.reload();el('signin').append(back)
+   }catch(e){el('errorText').textContent=e.message||'Connection failed'}
+   finally{el('join').disabled=false}
+  }
+ }
+ async function switchProfile(){
+  if(dirty||editing||busy||inlineDraft||document.querySelector('#box textarea')||writeFailed||inflight)return add('p','Finish editing or syncing first.')
+  if(!await relayDialog({title:'Switch workspace?',message:'This device keeps a separate copy for each server and offline workspace. Choose the same address to return. Use Sign out instead to remove a synced copy.',accept:'Continue'}))return
+  paused=true;await persist();selectProfile(null)
+ }
+ async function bringLocal(){
+  const data=await new Promise((res,rej)=>{const q=cache.transaction('copy').objectStore('copy').get('profile:local');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})
+  if(!data)return add('p','No standalone workspace on this device.')
+  const d=el('devices');d.replaceChildren();add('button','Back',devices);add('h2','Copy offline work')
+  add('p','Choose a vault to copy. A new server vault keeps both sets of records separate.')
+  for(const v of [{name:'Work',id:'work',features:['tasks','notes','todo','map']},...data.vaults.filter(x=>!x.deleted)]){
+   const a=data.v[v.id].local
+   add('button',v.name+' · '+a.db.tasks.length+' tasks · '+Object.keys(a.notes).length+' notes · '+a.todoState.items.length+' top-level to-dos',async()=>{
+    const name=await relayDialog({title:'Copy '+v.name+' to server?',field:'New vault name',message:'Includes linked records and trash. Existing vaults remain unchanged.',accept:'Copy vault'})
+    if(!name)return
+    const dest=await api('/api/vaults',{name,features:v.features})
+    const fresh=(await api('/sync/pull',{known:{}})).changed[dest.id]
+    await api('/sync/push',{key:dest.id,rev:fresh.rev,data:a})
+    await switchVault(dest.id)
+   })
+  }
+ }
  const id=new URLSearchParams(location.search).get('vault')||'work'
  let cache,store,seq=0,inflight=false,ready=false,dirtyDisk=0,account={},camera,mode,paused=false,again=false
  const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})
  async function api(path,data={}){
-  const r=await fetch(path,{method:'POST',headers:{'X-Relay':'notes','Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
-  const json=await r.json()
+  const r=await transport(path,{method:'POST',headers:{'X-Relay':'notes','Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)})
+  const json=await Promise.resolve(r.json()).catch(()=>({error:'Server returned HTTP '+r.status}))
   if(!r.ok)throw Object.assign(Error(json.error||'Server error'),{status:r.status})
   return json
  }
@@ -14,9 +116,9 @@ const replicaApp=(()=>{
  const persist=()=>new Promise((resolve,reject)=>{
   dirtyDisk++
   const tx=cache.transaction('copy','readwrite')
-  tx.objectStore('copy').put(store,'owner')
+  tx.objectStore('copy').put(store,slot)
   tx.oncomplete=()=>{dirtyDisk--;if(ready)writing=!!dirtyDisk;resolve()}
-  tx.onabort=()=>{dirtyDisk--;if(ready)writeFailed=true;badge('Storage full');reject(tx.error)}
+  tx.onabort=()=>{dirtyDisk--;if(ready){writing=!!dirtyDisk;writeFailed=true;notify('Local save failed · export a copy before closing')}badge('Storage full');reject(tx.error)}
  })
  const lastDone=new Map()
  function track(items){lastDone.clear();function visit(list){for(const t of list){lastDone.set(t.id,t.done);visit(t.children)}}visit(items)}
@@ -35,7 +137,7 @@ const replicaApp=(()=>{
   const v=active()
   stampChecks()
   v.local.db=db;v.local.todoState=todoState
-  v.pending=true;seq++;writing=true;badge('Pending')
+  v.pending=!local;seq++;writing=true;badge(local?'Local':paused?'Paused':'Pending')
   return persist()
  }
  async function noteStore(rows){
@@ -68,7 +170,7 @@ const replicaApp=(()=>{
  function apply(){
   const v=active()
   initialRelay.notes=v.local.notes;db=v.local.db;todoState=v.local.todoState;track(todoState.items)
-  previous=null
+  previous=null;if(removed&&!db.todoTrash?.some(e=>e.id===removed.id))removed=null
   latestLook()
   render()
   if(todoOpen)drawTodos()
@@ -77,12 +179,16 @@ const replicaApp=(()=>{
  }
  function occupied(){return ready&&(busy||dirty||editing||inlineDraft||document.querySelector('#box textarea')||document.querySelector('dialog[open]')||document.activeElement?.matches('input,textarea,select,[contenteditable]'))}
  async function sync(){
-  if(inflight||paused)return
+  if(inflight||paused||local)return
   inflight=true
   try{
    const known=Object.fromEntries(Object.entries(store.v).map(([k,v])=>[k,v.rev]))
    const result=await api('/sync/pull',{known})
    store.vaults=result.vaults
+   for(const key of Object.keys(store.v))if(key!=='work'&&!store.vaults.some(v=>v.id===key)){
+    if(store.v[key].pending){store.v[key].orphan=true;continue}
+    delete store.v[key]
+   }
    if(ready)initialRelay.vaults=store.vaults
    let changed=false,refresh=false
    const live=new Set(['work',...store.vaults.filter(v=>!v.deleted).map(v=>v.id)])
@@ -103,17 +209,19 @@ const replicaApp=(()=>{
    if(refresh)apply()
    else if(ready&&!occupied()&&latestLook()){readAppearance();paint(db.theme,localMode())}
    if(changed||!ready||!eq(store.savedList,store.vaults)){store.savedList=copy(store.vaults);await persist()}
-   if(ready&&!live.has(id)&&!active().pending){location.replace('/');return}
+   if(ready&&!live.has(id)&&!active()?.pending){location.replace('/');return}
    for(const [k,v] of Object.entries(store.v)){
     if(!v.pending||v.conflict||!live.has(k)||(k===id&&result.changed[k]&&occupied()))continue
-    const sent=copy(v.local)
-    const server=await api('/sync/push',{key:k,rev:v.rev,data:sent})
+    const sent=copy(v.local),purge=(v.erase||[]).slice()
+    const server=await api('/sync/push',{key:k,rev:v.rev,data:sent,purge})
+    if(v.erase)v.erase=v.erase.filter(path=>!purge.includes(path))
     v.base=server.data;v.rev=server.rev;v.pending=!eq(v.local,sent)
     if(!v.pending&&!eq(sent,server.data)){v.rev='';v.base=sent}
     await persist()
    }
    const all=Object.values(store.v)
-   badge(all.some(v=>v.conflict)?'Conflict':all.some(v=>v.pending)?'Pending':again?'Update ready':'Synced')
+   if(!all.some(v=>v.conflict||v.pending)){store.syncedAt=Date.now()}
+   badge(ready&&writeFailed?'Storage full':all.some(v=>v.orphan)?'Review':all.some(v=>v.conflict)?'Conflict':all.some(v=>v.pending)?'Pending':again?'Update ready':'Synced')
    again=false
   }catch(e){
    badge(e.status===401?'Sign in':e.status?'Retry sync':'Offline')
@@ -145,6 +253,12 @@ const replicaApp=(()=>{
     canvas.width=video.videoWidth;canvas.height=video.videoHeight
     ctx.drawImage(video,0,0)
     const qr=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height)
+    if(native&&qr?.data?.includes('/#pair=')&&/^https?:/.test(qr.data)){
+     const u=new URL(qr.data)
+     if(!chosen){try{el('address').value=address(u.origin);el('address').oninput()}catch{stopCam();el('errorText').textContent='Unsupported server address.';return}}
+     else if(u.origin!==chosen){stopCam();el('errorText').textContent='Scan a code from this server.';return}
+     el('passcode').value=u.hash.slice(6);stopCam();el('errorText').textContent='Code scanned. Confirm your server address.';return
+    }
     if(qr?.data.startsWith(location.origin+'/#pair=')){el('passcode').value=qr.data.split('=')[1];stopCam();return}
     setTimeout(frame,220)
    }
@@ -155,7 +269,7 @@ const replicaApp=(()=>{
   e.preventDefault();stopCam();el('proceed').disabled=true
   try{
    await api('/account/'+mode,{name:el('ownerName').value,password:el('ownerPassword').value,code:el('passcode').value.trim(),label:el('machine').value,remember:el('remember').checked})
-   history.replaceState({},'',location.pathname+location.search);location.reload()
+   if(native){localStorage.removeItem('antlered.pending');return selectProfile(endpoint)}history.replaceState({},'',location.pathname+location.search);location.reload()
   }catch(e){el('errorText').textContent=e.message;el('proceed').disabled=false}
  }
  function add(tag,text,fn){
@@ -165,8 +279,25 @@ const replicaApp=(()=>{
  async function devices(){
   const d=el('devices');d.replaceChildren();if(!d.open)d.showModal()
   add('button','Close',()=>d.close()).style.float='right';add('h2','Sync & devices')
-  add('p',el('syncState').textContent+' · All vaults')
-  if(el('syncState').textContent==='Sign in')add('button','Sign in again',()=>location.reload())
+  add('p',el('syncState').textContent+' · '+(local?'This device':endpoint||location.origin))
+  if(native)add('button',local?'Connect to server':'Change server / disconnect',switchProfile)
+  if(store.beforeRestore)add('button','Export pre-restore copy',()=>{
+   const x=store.beforeRestore
+   saveBlob(new Blob([JSON.stringify({...x.db,todoBackup:x.todoState,vaultNotes:x.notes})],{type:'application/json'}),'Antlered-before-restore.json')
+  })
+  if(local){add('button','Reset offline workspace',async()=>{
+   if(dirty||editing||busy||queued||writing||writeFailed||inlineDraft)return add('p','Finish saving before resetting.')
+   if(await relayDialog({title:'Reset offline workspace?',message:'This removes every standalone vault on this device, including Trash. Export any work you need first. Server copies are unaffected.',field:'Type RESET to confirm',danger:true,accept:'Reset'})!=='RESET')return
+   store={};await persist();selectProfile(null)
+  });add('p','Stored on this device. Use Export JSON in Settings for a portable backup. After connecting, use Copy offline work to upload a vault.');return}
+  if(store.syncedAt)add('p','Last synced '+new Date(store.syncedAt).toLocaleString())
+  if(native){
+   add('button',paused?'Resume sync':'Pause sync · keep local copy',async()=>{paused=!paused;store.paused=paused;await persist();badge(paused?'Paused':'Pending');d.close();if(!paused)sync()})
+   if(paused)return
+   add('button','Copy offline work',bringLocal)
+  }
+  if(Object.values(store.v).some(v=>v.orphan))add('p','A vault was removed while you had offline edits. Export a local copy for recovery. No changes were uploaded to that vault.')
+  if(el('syncState').textContent==='Sign in')add('button','Sign in again',()=>{if(native){location.replace('/?reauth=1')}else location.reload()})
   add('button','Sync now',()=>{d.close();sync()})
   add('button','Export local copy',()=>{
    saveBlob(new Blob([JSON.stringify(store)],{type:'application/json'}),'Antlered Task-recovery.json')
@@ -208,6 +339,7 @@ const replicaApp=(()=>{
   btn.setAttribute('aria-label','Account · '+name)
  }
  function accountMenu(){
+  if(local)return devices()
   const d=el('devices');d.replaceChildren()
   if(!d.open)d.showModal()
   add('button','Close',()=>d.close()).style.float='right'
@@ -254,7 +386,7 @@ const replicaApp=(()=>{
    btn.disabled=true
    try{
     Object.assign(account,await api('/account/profile',Object.fromEntries(new FormData(form))))
-    store.identity=account.display||account.name
+    store.account=account;store.identity=account.display||account.name
     await persist();showIdentity();d.oncancel=null;d.close();notify('Profile saved')
    }catch(e){info.textContent=e.message;btn.disabled=false}
   }
@@ -272,14 +404,25 @@ const replicaApp=(()=>{
   try{await api('/account/logout')}
   catch(e){paused=false;d.inert=false;d.oncancel=null;throw Error('Reconnect and try again. The offline copy is still here.')}
   store={}
-  try{await persist();localStorage.removeItem(appearanceKey);for(const k of Object.keys(localStorage))if(k.startsWith('relay.todos.v1'))localStorage.removeItem(k);location.replace('/')}
+  try{await persist();localStorage.removeItem(appearanceKey);for(const k of Object.keys(localStorage))if(k.startsWith('relay.todos.v1'))localStorage.removeItem(k);native?selectProfile(null):location.replace('/')}
   catch(e){d.inert=false;d.replaceChildren();add('p','Signed out on the server. Clear site data on this device to remove the offline copy.')}
  }
  async function boot(){
-  if('serviceWorker' in navigator&&!navigator.userAgent.includes('RelayAndroid/'))navigator.serviceWorker.register('/sw.js').catch(()=>{})
+  if(native&&!chosen){welcome();return}
+  if(!native&&'serviceWorker' in navigator&&!navigator.userAgent.includes('RelayAndroid/'))navigator.serviceWorker.register('/sw.js').catch(()=>{})
   cache=await new Promise((res,rej)=>{const r=indexedDB.open('relay-device',1);r.onupgradeneeded=()=>r.result.createObjectStore('copy');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})
-  store=await new Promise((res,rej)=>{const r=cache.transaction('copy').objectStore('copy').get('owner');r.onsuccess=()=>res(r.result||{});r.onerror=()=>rej(r.error)})
+  store=await new Promise((res,rej)=>{const r=cache.transaction('copy').objectStore('copy').get(slot);r.onsuccess=()=>res(r.result||{});r.onerror=()=>rej(r.error)})
   store.v??={}
+  if(native&&location.search==='?launch=1'){
+   const key=store.lastVault
+   return location.replace(key&&key!=='work'&&store.v[key]?'/?vault='+encodeURIComponent(key):'/')
+  }
+  paused=!!store.paused
+  if(local){
+   store.vaults??=[];store.v.work??=emptyVault();store.identity='Offline workspace';badge('Local')
+  }else if(native&&active()&&!location.search.includes('reauth')){
+   account=store.account||{};badge(paused?'Paused':'Offline')
+  }else
   try{
    if(active()&&!navigator.onLine)throw Error('Offline')
    account=await api('/account/status')
@@ -289,19 +432,19 @@ const replicaApp=(()=>{
     if(pair)el('passcode').value=location.hash.slice(6)
     return
    }
-   store.identity=account.display||account.name
+   store.account=account;store.identity=account.display||account.name
    await sync()
   }catch(e){if(e.status||!active())throw e;badge('Offline')}
   if(!active()){location.replace('/');return}
-  track(active().local.todoState.items)
+  store.lastVault=id;await persist();track(active().local.todoState.items)
   window.initialRelay={...active().local,vaults:store.vaults}
   latestLook()
-  for(const name of ['dialogs','vault','workspace','seed','scenery','appearance','comments','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
+  for(const name of ['yaml','dialogs','vault','workspace','seed','scenery','appearance','comments','app','marked','notes','todo','links','export','map','trial','import'])await load(name+'.js')
   if(enabled('map')&&!enabled('tasks')&&!enabled('todo')&&!enabled('notes'))await openMap()
   ready=true;document.body.classList.remove('starting');el('gate').remove()
   showIdentity();el('accountBtn').onclick=accountMenu
   el('syncState').onclick=devices
-  setInterval(()=>{if(!document.hidden)sync()},4000)
+  if(native&&!local&&!paused)sync();setInterval(()=>{if(!document.hidden)sync()},4000)
   window.addEventListener('online',sync);window.addEventListener('focus',sync)
   navigator.storage?.persist?.().catch(()=>{})
  }
@@ -314,6 +457,10 @@ const replicaApp=(()=>{
   })
   else boot().catch(fail)
  }
- return {save,devices,notes:noteStore,start,flush:persist,stampChecks}
+ return {save,devices,notes:noteStore,start,flush:persist,stampChecks,vaultRequest,local,
+  checkpointRestore:async()=>{store.beforeRestore=copy(active().local);await persist()},
+  pendingVault:k=>!!(store.v[k]?.pending||store.v[k]?.conflict),
+  forgetVault:async k=>{delete store.v[k];store.vaults=store.vaults.filter(x=>x.id!==k);initialRelay.vaults=store.vaults;await persist()},
+  retire:paths=>{if(!local)active().erase=[...new Set([...(active().erase||[]),...paths])]}}
 })()
 replicaApp.start()

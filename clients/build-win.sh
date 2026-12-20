@@ -1,3 +1,7 @@
 #!/bin/sh
 set -eu
-zig cc -target x86_64-windows-gnu -Os -s windows.c windows.rc -lshell32 -luser32 -o Antlered-Task-Windows.exe
+cd "$(dirname "$0")"
+. ./stage.sh
+mv "$payload/electron.exe" "$payload/Antlered Task.exe"
+makensis -V2 "-DPAYLOAD=$payload" "-DDEST=$out/Antlered-Task-Beta-8-Setup.exe" desktop.nsi
+makensis -V2 -DPORTABLE "-DPAYLOAD=$payload" "-DDEST=$out/Antlered-Task-Beta-8-Portable.exe" desktop.nsi

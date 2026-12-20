@@ -186,3 +186,11 @@ body[data-density=Standard] #box td{height:44px;padding-block:2px}
  #box tr[data-task-id] td[data-field=request] .clip{font-weight:600;-webkit-line-clamp:2}
 }
 @media(max-height:450px){#dlg .top,#dlg .foot{position:static!important}#dlg{max-height:96dvh}}
+.binRow{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.binRow label,#batchList label{display:block;font-size:14px;cursor:pointer;margin:0}
+#batchList label{padding:9px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.binRow small{color:var(--mut)}
+.binRow button{padding:6px;font-size:13px;white-space:normal}
+.binRow .danger{color:#c45045}
+#bin,#batchList{margin:12px 0;overflow:auto;max-height:47dvh}
+#vaultList .vRow{flex-wrap:wrap}
