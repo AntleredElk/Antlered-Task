@@ -2,7 +2,7 @@
 
 A personal workspace for tracking open requests, meeting notes and everyday to-dos. See who asked for something, what you did last and how long it’s been since anything changed. Use it offline on one device or sync through a self-hosted server.
 
-**Beta 9** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
+**Beta 10** · Single owner · Docker Compose · Web, Windows, Arch Linux and Android
 
 ![Active requests with their next steps and time since the last update, shown with the optional winter landscape](docs/tasks.png)
 
@@ -18,9 +18,12 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 - **Vaults** separate collections such as work and personal projects. Choose which tools appear in each.
 - **Import and export** let you work with Excel, CSV and ODS files. [See column matching and limits](docs/guide.md#import-tasks).
 
-[Beta 9 changes and verification](docs/beta-9.md)
+[Beta 10 changes and verification](docs/beta-10.md)
 
 ## Everyday controls
+
+- Expand **Dates** in a task to correct its creation, last update or closing date. To record progress from an earlier day, choose **New log entry** and click **Log update**.
+- Choose **Settings → Inactivity in this vault** to count weekdays or all calendar days. Work starts with weekdays.
 
 - Right-click a task, archived task, note, folder, to-do or Map profile. On touchscreens press and hold. The existing task menu button stays visible until you turn off **View → Show action buttons (•••)**.
 - In **Notes**, drag files and folders between branches. Hold Ctrl or Shift to select several items. Right-click a folder for **New note** or **New folder**. Drag the sidebar divider to resize it. Double-click to reset.
@@ -37,7 +40,7 @@ Imagine a customer asks for a sample. Capture the request and supplier in **Task
 
 - Drag a tab to move it. On touchscreens, hold it briefly before dragging. With a tab focused, use Alt + Left or Right. The order is saved per vault. **Settings → Reset tab order** restores the original layout.
 - Open **View → Row density** to show one, two or four lines. Standard uses two lines. Drag a header’s right edge to resize a column or hover over clipped text to read it. **Reset columns** also restores the default order, visibility and widths.
-- Tap the landscape to switch between Compact and Full. Compact shows a dedicated panorama for each season. Full adds time-of-day choices for seasonal scenes. Cyberpunk has Violet, Dusk and Rain options in Compact.
+- Tap the landscape to switch between Compact and Full. Choose **Settings → Appearance → Landscape** to set a location and lighting. Both sizes follow local sunrise and sunset for seasonal and Ocean scenes. Cyberpunk offers Violet, Dusk, Rain and an automatic schedule.
 
 <details>
 <summary>See comments and optional themes</summary>
@@ -75,7 +78,7 @@ The installed apps open in their own window with all interface files bundled. Ch
 | --- | --- |
 | Web | Open the server address in a modern browser. |
 | Windows x64 | Run the Setup EXE or the Portable EXE from `clients/`. |
-| Arch Linux x64 | Run `sudo pacman -U ./clients/antlered-task-1.0.0beta9-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
+| Arch Linux x64 | Run `sudo pacman -U ./clients/antlered-task-1.0.0beta10-1-x86_64.pkg.tar.zst` and launch Antlered Task. |
 | Android 9+ | Install `clients/Antlered-Task-Android.apk` with a current Android System WebView. |
 
 All installers are included in the `clients/` folder of the release ZIP. The source ZIP includes build scripts for all three clients. Windows and Arch packages are unsigned. The Android build has a separate beta package ID and signing key.

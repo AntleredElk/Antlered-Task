@@ -9,7 +9,7 @@ filter:'M3 5h18M6 12h12M10 19h4',sort:'M7 20V4L3 8M17 4v16l4-4',view:'M3 4h18v16
 const i=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(k=='more'?3.5:1.8)+'"><path d="'+icons[k]+'"/></svg>'
 const names={requester:'Requester',supplier:'Supplier',request:'Request',action:'Action taken',next:'Next steps',status:'Status',idle:'Inactive',parts:'Part numbers',opened:'Opened',updated:'Last update',age:'Age',rf:'RepFabric'},cols=Object.keys(names),base=cols.slice(0,7),statuses=['To do','Waiting','On hold','Completed','Cancelled'],rfTypes=['None','Opportunity','Quote','PO'],defaults={tasks:inWork?seed:[],columns:base,width:{},sort:'default',saved:[],dark:false},key='relay.selection.v1'+vaultSuffix
 let db=window.initialRelay?.db||JSON.parse(localStorage.getItem(key)||'null')||structuredClone(defaults),archive=false,filter={},previous,timer
-const all=()=>db.tasks,task=id=>all().find(t=>t.id===id),date=()=>new Date().toISOString(),day=s=>s.length==10?s:new Date(s).toLocaleDateString('sv-SE',{timeZone:'America/Toronto'}),age=s=>Math.max(0,(Date.parse(day(date()))-Date.parse(day(s)))/86400000),stamp=s=>s?(s.length==10?s:new Date(s).toLocaleString('en-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'})):'No update',pending=t=>t.rf!='None'&&(!t.confirmed||t.updated>t.confirmed),closed=t=>statuses.slice(3).includes(t.status),idle=t=>age(t.updated||t.opened)
+const all=()=>db.tasks,task=id=>all().find(t=>t.id===id),date=()=>new Date().toISOString(),day=s=>s.length==10?s:new Date(s).toLocaleDateString('sv-SE',{timeZone:'America/Toronto'}),age=s=>Math.max(0,(Date.parse(day(date()))-Date.parse(day(s)))/86400000),stamp=s=>s?(s.length==10?s:new Date(s).toLocaleString('en-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'})):'No update',pending=t=>t.rf!='None'&&(!t.confirmed||t.updated>t.confirmed),closed=t=>statuses.slice(3).includes(t.status),idle=t=>inactiveDays(day(t.updated||t.opened),day(date()),weekdaysOn())
 function notify(msg){$('toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
 function save(msg){queueWorkspace();render();if(msg)notify(msg)}
 function checkpoint(){return structuredClone({tasks:db.tasks,connections:graph(),items:todoState.items,rfUndo:db.rfUndo,rfTypesUndo:db.rfTypesUndo})}
@@ -170,17 +170,66 @@ function move(j){let c=db.columns;c.splice(j-1,0,...c.splice(j,1));save();view()
 function toggleCol(k){let c=db.columns;if(!c.includes(k))c.push(k);else if(c.length>1)c.splice(c.indexOf(k),1);save();view()}
 function recordClosure(t,status,at){(t.lifecycle??=[]).push({status,at})}
 const snap=({history,comments,lifecycle,...fields})=>structuredClone(fields)
+function weekdaysOn(){return db.weekdaysOnly??(typeof inWork==='undefined'||inWork)}
+function inactiveDays(from,to,business){
+ const n=Math.max(0,(Date.parse(to)-Date.parse(from))/86400000)
+ if(!business)return n
+ const first=new Date(from).getUTCDay()
+ let total=Math.floor(n/7)*5
+ for(let j=1;j<=n%7;j++)if(![0,6].includes((first+j)%7))total++
+ return total
+}
+function taskDates(t,id){
+ const today=day(date())
+ const field=(key,label,at)=>'<label>'+label+'<input type="date" id="'+key+'" max="'+today+'" value="'+esc(at?day(at):'')+'"></label>'
+ return '<details id="dateOptions"><summary>Dates</summary><div class="grid">'+
+ field('openedOn','Created',id?t.opened:today)+
+ (id?field('updatedOn','Last update',t.updated):'')+
+ (id&&!closed(t)?field('logOn','New log entry',today):'')+
+ field('closedOn','Closed',id?t.closedAt:today)+'</div><small id="dateIssue" role="alert"></small></details>'
+}
+function datePlan(t,id,changes,log){
+ const now=date(),today=day(now)
+ function read(key,original){
+  const el=$(key)
+  if(!el)return original
+  if(el.value===el.defaultValue&&!el.validity.badInput)return original
+  if(!el.value||el.value>today||!el.validity.valid)throw Error('Choose a valid date up to today.')
+  return el.value
+ }
+ const opened=read('openedOn',id?t.opened:now)
+ const original=id?read('updatedOn',t.updated):opened
+ const updated=id&&log?read('logOn',now):original
+ const end=closed(changes)?read('closedOn',id&&closed(t)?t.closedAt:now):null
+ const changed=key=>$(key)&&$(key).value!==$(key).defaultValue
+ if(log&&id&&changed('updatedOn'))throw Error('Use Save edit to correct the last update, or New log entry to backdate a new update.')
+ if(!log&&changed('logOn'))throw Error('Use Log update for a new entry, or reset the new entry date.')
+ const initial=id&&!closed(t)&&!t.history.length&&t.opened===t.updated&&!changed('updatedOn')&&changed('openedOn')
+ const prior=initial?opened:original
+ const current=log&&id?updated:prior
+ const back=id&&log&&day(current)<day(prior||opened)
+ // Do not lock older imports with inconsistent timestamps. Validate dates being changed.
+ const datesChanged=changed('openedOn')||changed('updatedOn')
+ if(datesChanged&&[prior,...t.history.map(r=>r.updated)].some(v=>v&&day(v)<day(opened)))throw Error('Created must be on or before the first activity.')
+ if(log&&day(current)<day(opened))throw Error('New log entry cannot precede creation.')
+ if(changed('updatedOn')&&t.history.length&&day(prior||opened)<day(t.history.at(-1).updated||opened))throw Error('Last update cannot precede the previous entry.')
+ if(end&&(datesChanged||changed('closedOn')||!closed(t))&&day(end)<day(current||opened))throw Error('Closed cannot precede the last update.')
+ if(back&&(closed(changes)||$('alsoTodo').checked))throw Error('An older history entry cannot close a task or create a next step.')
+ return {opened,prior,current,end,back}
+}
 function edit(id,duplicate=false,origin=null){
 let t=task(id)||{requester:'',supplier:'',customer:'',request:'',action:'',next:'',status:'To do',parts:[],rf:'None',history:[]}
 if(duplicate){id=null;t={...t,history:[],action:'',next:'',status:'To do',urgent:false,samples:false,rf:'None'}}
 if(origin)Object.assign(t,{request:origin.request,requester:origin.requester,supplier:origin.supplier,next:origin.action?cleanLabel(origin.action.label):''})
 let orgs=[...new Set(['requester','supplier','customer'].flatMap(unique))],field=(k,label,list=false)=>'<label>'+label+'<input id="'+k+'" value="'+esc(t[k])+'"></label>',area=k=>'<label>'+names[k]+'<textarea id="'+k+'">'+esc(t[k])+'</textarea></label>'
 show(id?t.requester+' · '+t.supplier:duplicate?'Duplicate task':'New task',
-(id?'<small>Opened '+stamp(t.opened)+' &nbsp; · &nbsp; '+(t.updated?'Updated '+stamp(t.updated):'No updates')+'</small> '+badge(t):'')+
+(id?'<small>Opened '+stamp(t.opened)+' &nbsp; · &nbsp; '+(t.updated?'Updated '+stamp(t.updated):'No updates')+'</small> '+badge(t):'')+taskDates(t,id)+
 '<div class=grid>'+field('requester','Requester',true)+field('supplier','Supplier',true)+field('customer','End customer (optional)',true)+select('status','Status',statuses,t.status)+'</div>'+['request','action','next'].map(area).join('')+
 '<label>Part numbers<input id=parts placeholder="Paste numbers separated by spaces or commas" value="'+esc(t.parts.join(', '))+'"></label><div id=tags class="row wrap"></div><div class="grid flagGrid">'+select('rf','RepFabric',rfTypes,t.rf)+'<div class=flagChoices><small>Flags</small>'+check('urgent','Urgent',t.urgent)+check('samples','Samples outstanding',t.samples)+'</div></div>'+
 (id?'<details id="posts" class="taskSection"><summary>Comments (<span id="postCount"></span>)</summary><div class="postEntry"><textarea rows="1" aria-label="Comment" id="postText" placeholder="Write a comment…"></textarea><button id="postStop" hidden>Cancel</button><button class="primary" title="Ctrl or ⌘ + Enter" id="postSave">Post</button></div><div id="postList"></div></details><details class="taskSection" id="taskHistory"><summary>Activity history ('+(t.history.length+1)+')</summary>'+(t.lifecycle||[]).slice().reverse().map(v=>'<p><small>'+esc(stamp(v.at))+' · '+esc(v.status==='To do'?'Reopened':v.status)+'</small></p>').join('')+[t,...t.history.slice().reverse()].map((r,j)=>'<details '+(!j?'open':'')+'><summary>'+stamp(r.updated||r.opened)+(j?'':' · Current')+' &nbsp; '+pill(r.status)+'</summary><p>'+esc([r.requester,r.supplier,r.customer,r.request].filter(Boolean).join(' · '))+'</p><p><b>Action taken</b>  '+esc(r.action||'—')+'</p><p><b>Next steps</b>  '+esc(r.next||'—')+'</p><small>'+esc([...r.parts,r.urgent?'Urgent':'',r.samples?'Samples outstanding':'',r.rf!='None'?'RF '+r.rf:''].filter(Boolean).join(' · '))+'</small></details>').join('')+(t.history.length?'<button class="danger plain" id=rollback>Delete latest update</button>':'')+'</details>':'')+
 '<div class="row foot"><button class=plain onclick="cancelPanel()">Cancel</button><div class=grow></div>'+(id?'<button id=correct title="Keep the current date and history">Save edit</button>':'')+'<button id=update class=primary>'+(id?'Log update':'Create task')+'</button></div>',false)
+function syncEnd(){ $('closedOn').parentElement.hidden=!statuses.slice(3).includes($('status').value) }
+$('status').addEventListener('change',syncEnd);syncEnd()
 taskLinks(id?t:{},origin)
 if(id)taskComments(t)
 if(id&&closed(t)){
@@ -192,7 +241,7 @@ if(id&&closed(t)){
  $('update').insertAdjacentHTML('beforebegin','<label class="reopen"><input type="checkbox" role="switch" id="reopen"> Reopen</label>')
  $('reopen').onchange=()=>{
   $('status').value=$('reopen').checked?'To do':t.status
-  $('correct').textContent=$('reopen').checked?'Reopen task':'Save edit'
+  syncEnd();$('correct').textContent=$('reopen').checked?'Reopen task':'Save edit'
  }
 }
 const former=id&&db.rfTypesUndo?.[id]
@@ -222,14 +271,34 @@ for(let k of ['requester','supplier','customer','request','action','next','rf','
 if($('alsoTodo').checked&&!changes.next){$('next').focus();return}
 if($('alsoTodo').checked&&closed(changes)){await relayNotice('This task still has a new step','Uncheck “Add next step to To-do” before closing this task.');return}
 if($('dlg').inert)return
+let plan
+try{plan=datePlan(t,id,changes,log)}catch(e){$('dateOptions').open=true;$('dateIssue').textContent=e.message;$('dateIssue').scrollIntoView({block:'nearest'});return}
 const snapshot=checkpoint()
+if(plan.back){
+ if(!await relayDialog({title:'Add earlier activity?',message:'This entry goes into history. The current task and linked to-do will stay in place.',accept:'Add to history'}))return
+ before(snapshot)
+ t.opened=plan.opened;t.updated=plan.prior
+ t.history.push({...snap(t),...changes,updated:plan.current})
+ t.history.forEach(r=>r.opened=t.opened)
+ t.history.sort((a,b)=>day(a.updated||a.opened).localeCompare(day(b.updated||b.opened)))
+ closeDlg();save('Earlier activity added');return
+}
 $('dlg').inert=true
 try{
  if(id&&!await finishSteps(t,changes,log))return
 }finally{$('dlg').inert=false}
-let now=date()
-if(!id){t={history:[],id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""),opened:now,updated:now,confirmed:''};all().push(t)}
-else if(log){t.history.push(snap(t));t.updated=now}
+let now=plan.end||plan.current||date()
+if(id){
+ t.opened=plan.opened;t.updated=plan.prior
+ t.history.forEach(r=>r.opened=t.opened)
+ if(closed(t)&&closed(changes)&&plan.end!==t.closedAt){
+  const entry=t.lifecycle?.findLast(v=>v.at===t.closedAt)
+  if(entry)entry.at=plan.end
+  t.closedAt=plan.end
+ }
+}
+if(!id){t={history:[],id:crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""),opened:plan.opened,updated:plan.current,confirmed:''};all().push(t)}
+else if(log){t.history.push(snap(t));t.updated=plan.current}
 if(t.rf!==changes.rf){
  const restored=former&&former.to===t.rf&&former.from===changes.rf&&typeof former.confirmed==='string'
  if(id)(db.rfTypesUndo??={})[id]={from:t.rf,to:changes.rf,confirmed:t.confirmed}
@@ -239,7 +308,7 @@ if(t.rf!==changes.rf){
 if(id&&closed(changes)!==closed(t))recordClosure(t,changes.status,now)
 if(closed(changes)&&!closed(t)){t.closedAt=now}
 if(!closed(changes))delete t.closedAt
-Object.assign(t,changes);afterTask(t,origin);before(snapshot);closeDlg();if(notesOpen){updateNoteTools();bindReader()}if(!id){archive=closed(t);filter={};$('q').value=''}save(!id?'Task created':log?'Update logged':'Edit saved · Activity date unchanged')
+Object.assign(t,changes);afterTask(t,origin);before(snapshot);closeDlg();if(notesOpen){updateNoteTools();bindReader()}if(!id){archive=closed(t);filter={};$('q').value=''}save(!id?'Task created':log?'Update logged':'Edit saved')
 }
 $('update').onclick=()=>commit(true);if(id)$('correct').onclick=()=>commit(false)
 }
@@ -389,7 +458,7 @@ async function rfPanel(id){
   t.confirmed=at;closeDlg();save('RF marked updated')
  }
 }
-function settings(){show('Settings and data','<div class=row><button onclick="closeDlg();workflow.search()">Search vault · Ctrl + K</button><label class=row><input type=checkbox onchange="workflow.resume(this.checked)" '+(window.workflow?.resumes()?'checked':'')+'> Resume last view</label></div><div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Server &amp; sync</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
+function settings(){show('Settings and data','<label>Inactivity in this vault<select id="idleMode" onchange="db.weekdaysOnly=this.value===&quot;weekdays&quot;;save()"><option value="weekdays" '+(weekdaysOn()?'selected':'')+'>Business days (Mon–Fri)</option><option value="calendar" '+(!weekdaysOn()?'selected':'')+'>Calendar days</option></select></label><div class=row><button onclick="closeDlg();workflow.search()">Search vault · Ctrl + K</button><label class=row><input type=checkbox onchange="workflow.resume(this.checked)" '+(window.workflow?.resumes()?'checked':'')+'> Resume last view</label></div><div class="row"><button onclick="customize()">Appearance</button><button onclick="vaultMenu()">Vaults</button><button onclick="closeDlg();replicaApp.devices()">Server &amp; sync</button></div><p><button onclick="trashList()">Trash</button> <button onclick="resetTabOrder()">Reset tab order</button></p><p>Vault JSON includes tasks, to-dos, notes, highlights, trash and links. Keep this file private.</p><div class="row wrap"><button onclick="download(false)">Export JSON</button>'+(enabled('tasks')?'<button onclick="exportTasks()">Export tasks</button>':'')+'</div><label>Restore Antlered Task JSON<input type=file accept=".json" id=file></label><button onclick="restore()">Restore backup</button><p><small>Dates use Montréal time. Save edit keeps the activity date. Log update records a new snapshot.</small></p>')}
 function download(){saveBlob(new Blob([JSON.stringify({...db,todoBackup:todoState,vaultNotes:initialRelay.notes},null,2)],{type:'application/json'}),'Antlered Task-backup-'+day(date())+'.json')}
 async function restore(){try{let b=JSON.parse(await $('file').files[0].text());if(!Array.isArray(b.columns)||!b.columns.length||!b.tasks.every(t=>/^[\da-f-]+$/.test(t.id)&&typeof t.id=='string'&&Array.isArray(t.history)&&[t,...t.history].every(r=>statuses.includes(r.status)&&rfTypes.includes(r.rf)&&Array.isArray(r.parts)&&typeof r.requester=='string'&&typeof r.opened=='string'&&typeof r.updated=='string'&&[r.updated,r.opened,r.confirmed].every(x=>typeof x=='string'&&(!x||/^\d{4}-\d\d-\d\d(T[0-9:.]+Z)?$/.test(x)))))||!b.columns.every(k=>cols.includes(k))||!Object.values(b.width).every(Number.isFinite)||typeof b.sort!='string'||!Array.isArray(b.saved))throw Error();if(b.todoBackup){
  function valid(items){return Array.isArray(items)&&items.every(v=>typeof v.text==='string'&&typeof v.id==='string'&&valid(v.children))}

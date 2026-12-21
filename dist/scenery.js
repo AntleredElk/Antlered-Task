@@ -4,14 +4,13 @@
 let shoreButton,shoreObserver,shoreState,shoreKey,shoreFrame,shoreSerial=0,sampleSerial=0
 const shoreImages=new Map()
 function shoreArt(scene){
- const lake=scene.art==='lake'
- const file=lake?scene.season:scene.art==='ocean'?'Ocean':'Cyberpunk'
- if(scene.size==='Compact'){
-  const sky=scene.art==='cyber'&&['Dusk','Rain'].includes(scene.sky)?'-'+scene.sky:''
-  return {file:file+sky+'-Compact',row:lake?{Spring:0,Summer:1,Autumn:2,Winter:4}[scene.season]:0}
+ const compact=scene.size==='Compact'
+ if(scene.art==='cyber'){
+  const sky=compact&&['Dusk','Rain'].includes(scene.sky)?'-'+scene.sky:''
+  return {file:'Cyberpunk'+sky+(compact?'-Compact':''),row:0}
  }
- const row=lake?({Dawn:0,Day:1,Evening:2,Night:new Date().getDate()%3?4:3}[scene.time]):0
- return {file,row}
+ const row={Dawn:0,Day:1,Evening:2,Night:scene.nightRow??3,Aurora:4}[scene.time]??1
+ return {file:(scene.art==='lake'?scene.season:'Ocean')+(compact?'-Compact':''),row}
 }
 function shoreLoad(file){
  if(!shoreImages.has(file)){
@@ -42,21 +41,30 @@ function winterPlate(b,x,y){
 }
 function shorePlate(im,scene,row){
  const lake=scene.art==='lake',compact=scene.size==='Compact',atlas=lake&&!compact
- const h=atlas?200:im.height,src=shoreCanvas(im.width,h),b=src.getContext('2d',{willReadFrequently:true})
- const y=atlas?[2,207,412,617,822][row]:0
+ // Trim the painted seams between frames. Keep the Full seasonal originals intact.
+ const compactEdges={Summer:[0,149,299,444,591,724],Autumn:[0,152,303,447,589,724],Winter:[0,152,302,446,585,724]}
+ const edges=scene.art==='cyber'?[0,im.height]:atlas?[0,205,410,615,820,1024]:
+  !compact?[0,178,354,531,708,887]:(lake&&compactEdges[scene.season])||[0,143,288,433,578,724]
+ const pad=scene.art==='cyber'?0:2,y=edges[row]+pad
+ const h=atlas?200:edges[row+1]-y-pad,src=shoreCanvas(im.width,h),b=src.getContext('2d',{willReadFrequently:true})
+ if(scene.art==='cyber'&&!compact){
+  if(scene.sky==='Dusk')b.filter='hue-rotate(23deg) saturate(1.25) brightness(.88)'
+  if(scene.sky==='Rain')b.filter='hue-rotate(-24deg) brightness(.68)'
+ }
  b.drawImage(im,0,y,im.width,h,0,0,im.width,h)
+ b.filter='none'
  const winter=lake&&scene.season==='Winter'
- const mouth=compact?29:[80.5,80.5,82,79,82.45][row]
+ const mouth=compact?[39,38,34,32,35][row]:[80.5,80.5,82,79,82.45][row]
  if(winter&&atlas)winterPlate(b,448,Math.round(mouth)-23)
  if(winter&&compact){
   // Replace painted vapour with nearby sky so the breath toggle works.
-  const patch=b.getImageData(348,12,52,33),sky=b.getImageData(407,12,52,33)
+  const patch=b.getImageData(370,12,52,33),sky=b.getImageData(430,12,52,33)
   for(let i=0;i<patch.data.length;i+=4){
    const x=(i/4)%52,y=Math.floor(i/208)
    const fade=Math.max(0,Math.min(1,x/3,(52-x)/7,y/8,(33-y)/7))
    for(let k=0;k<3;k++)patch.data[i+k]+=(sky.data[i+k]-patch.data[i+k])*fade
   }
-  b.putImageData(patch,348,12)
+  b.putImageData(patch,370,12)
  }
  return {src,winter,mouth}
 }
@@ -64,7 +72,7 @@ function shoreFit(canvas,plate,scene){
  const w=canvas.width,h=canvas.height,base=shoreCanvas(w,h),c=base.getContext('2d'),src=plate.src
  c.imageSmoothingQuality='high'
  const compact=scene.size==='Compact',lake=scene.art==='lake'
- const focus=compact?(scene.art==='ocean'?255:320):(lake?365:scene.art==='ocean'?250:365)
+ const focus=compact?(scene.art==='ocean'?286:330):(lake?365:scene.art==='ocean'?250:365)
  const scale=Math.max(h/src.height,Math.min(w/src.width,h/src.height*(compact?1:lake?1.1:1.03)))
  const width=src.width*scale,top=(h-src.height*scale)/2
  const left=width<=w?(w-width)/2:Math.min(0,Math.max(w-width,w*.26-focus*scale))
@@ -78,20 +86,16 @@ function shoreFit(canvas,plate,scene){
   return {base,scale:fit,left:0,top:0}
  }
  if(width<w-.5){
-  // Ultra-wide screens get softly blended margins behind the intact art.
-  c.save()
-  const zoom=w/src.width*1.08
-  c.filter='blur('+Math.ceil(h*.09)+'px)'
-  c.drawImage(src,-w*.04,(h-src.height*zoom)/2,w*1.08,src.height*zoom)
-  c.restore()
-  const fade=Math.min(width*.055,h*.55)
-  const layer=shoreCanvas(w,h),ctx=layer.getContext('2d')
-  ctx.drawImage(src,left,top,width,src.height*scale)
-  const mask=ctx.createLinearGradient(left,0,left+width,0)
-  mask.addColorStop(0,'transparent');mask.addColorStop(fade/width,'black')
-  mask.addColorStop(1-fade/width,'black');mask.addColorStop(1,'transparent')
-  ctx.globalCompositeOperation='destination-in';ctx.fillStyle=mask;ctx.fillRect(0,0,w,h)
-  c.drawImage(layer,0,0)
+  // Hold both foreground subjects and the sun at native scale.
+  // Extend only two stretches of distant scenery, with no blurred margins.
+  const cuts=(scene.art==='ocean'?[0,.19,.30,.50,.61,.72,.82,1]:
+   [0,.21,.40,.44,.57,.74,.84,1]).map(x=>Math.round(x*src.width))
+  const extra=w-width,weights=scene.art==='ocean'?[0,0,.34,.34,.70,.70,1,1]:[0,0,.44,.44,.75,.75,1,1]
+  // The daylight disk can sit anywhere from 62% to 81%.
+  if(lake){cuts[5]=Math.round(.815*src.width);cuts[6]=Math.round(.875*src.width);weights[4]=weights[5]=.88}
+  const ends=cuts.map((x,i)=>Math.round(x*scale+extra*weights[i]))
+  for(let i=0;i<cuts.length-1;i++)c.drawImage(src,cuts[i],0,cuts[i+1]-cuts[i],src.height,ends[i],0,ends[i+1]-ends[i],h)
+  return {base,scale,left:0,top:0}
  }else c.drawImage(src,left,top,width,src.height*scale)
  return {base,scale,left,top}
 }
@@ -118,7 +122,7 @@ function atmosphere(c,scene,w,h,seconds,row){
    c.beginPath();c.ellipse(x,y,summer?1.25:snow?1+j%3*.35:2.3,snow?1+j%3*.35:1,j+seconds,0,Math.PI*2);c.fill()
   }
  }
- if(scene.art==='cyber'){
+ if(scene.art==='cyber'&&scene.sky==='Rain'){
   c.strokeStyle='#b9dfff';c.globalAlpha=.3
   c.beginPath()
   for(let j=0;j<w/9;j++){
@@ -168,7 +172,7 @@ function renderShore(scene){
  shoreKey=key;cancelAnimationFrame(shoreFrame)
  const serial=++shoreSerial
  if(!visible||document.hidden||!w||!h)return
- const full=scene.size==='Full',label=scene.art==='lake'?scene.season+(full?' · '+scene.time:''):file
+ const full=scene.size==='Full',label=scene.art==='lake'?scene.season+' · '+scene.time:scene.art==='ocean'?'Ocean · '+scene.time:'Cyberpunk · '+scene.sky
  shoreButton.setAttribute('aria-expanded',String(full))
  shoreButton.setAttribute('aria-label',(full?'Collapse':'Expand')+' landscape · '+label)
  const canvas=shoreButton.firstElementChild
@@ -185,7 +189,7 @@ function renderShore(scene){
     if(scene.moving){
      c.save();c.scale(ratio,ratio);atmosphere(c,scene,w,h,now/1000,row);c.restore()
      if(plate.winter&&scene.breath){
-      c.save();c.translate(left+scale*(full?415.8:347),top+scale*plate.mouth)
+      c.save();c.translate(left+scale*(full?415.8:368),top+scale*plate.mouth)
       const unit=scale*(full?1:.82)
       c.scale(unit,unit);c.translate(-191.8,-76.45)
       winterBreath(c,Math.floor(now*.024)%120);c.restore()

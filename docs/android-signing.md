@@ -1,6 +1,6 @@
 # Keep your own Android signing key
 
-The supplied Android APK is a standalone beta with application ID ca.relay.personal.beta9. It installs separately from Beta 8. Sync or export all previous data first. Keep the old app until you have verified your notes on the new installation.
+The supplied Android APK is a standalone beta with application ID ca.relay.personal.beta10. It installs separately from Beta 9. Sync or export all previous data first. Keep the old app until you have verified your notes on the new installation.
 
 For future updates signed by you, use the included personal build script on Linux with a JDK, Android SDK platform 35 and build-tools 35.0.0 installed. Set ANDROID_HOME to the SDK directory. From the project root run the following command.
 

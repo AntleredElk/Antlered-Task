@@ -95,12 +95,18 @@ def walk(items):
         yield from walk(t['children'])
 def now():return datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
 def uid():return str(uuid.uuid4())
-def stats(t):
+def elapsed_days(start, today, weekdays):
+    count=max(0,(today-start).days)
+    if not weekdays:return count
+    weeks,rest=divmod(count,7)
+    return weeks*5+sum((start.weekday()+j)%7<5 for j in range(1,rest+1))
+
+def stats(t,weekdays=True):
     stamp=t['updated'] or t['opened']
     try:tz=ZoneInfo('America/Toronto')
     except ZoneInfoNotFoundError:tz=timezone.utc
     start=date.fromisoformat(stamp) if len(stamp)==10 else datetime.fromisoformat(stamp).astimezone(tz).date()
-    return dict(inactive_days=max(0,(datetime.now(tz).date()-start).days),rf_pending=t['rf']!='None' and (not t['confirmed'] or t['updated']>t['confirmed']))
+    return dict(inactive_days=elapsed_days(start,datetime.now(tz).date(),weekdays),rf_pending=t['rf']!='None' and (not t['confirmed'] or t['updated']>t['confirmed']))
 def backup(server,state,note=None):
     directory=server.BASE/'.relay-backups'
     directory.mkdir(mode=0o700,exist_ok=True)
@@ -166,7 +172,7 @@ def call(server,name,args,mode):
         if ref.startswith('task:') and name!='link':
             step=graph.get('steps',{}).get(ref)
             if step and step in links(ref):data['next_todo_ref']=step
-            data.update(stats(data));data['history_total']=len(data['history']);data['history']=data['history'][off:off+20]
+            data.update(stats(data,db.get('weekdaysOnly',True)));data['history_total']=len(data['history']);data['history']=data['history'][off:off+20]
         elif ref.startswith('note:'):
             data['note_revision']=data.pop('rev');data['total_characters']=len(data['text']);data['text']=data['text'][off:off+20000]
         return result(ref=ref,record=data,links=links(ref),tags=graph['labels'].get(ref,[]))
@@ -181,7 +187,7 @@ def call(server,name,args,mode):
             if typ!='task' and (any(args.get(x) for x in ('waiting','urgent','samples','rf_pending')) or 'min_inactive_days' in args):continue
             row=dict(ref=k,tags=graph['labels'].get(k,[]))
             if typ=='task':
-                row.update(stats(t))
+                row.update(stats(t,db.get('weekdaysOnly',True)))
                 if (args.get('waiting') and t['status']!='Waiting') or row['inactive_days']<args.get('min_inactive_days',0) or (args.get('rf_pending') and not row['rf_pending']) or any(args.get(x) and not t[x] for x in ('urgent','samples')):continue
                 row.update(closedAt=t.get('closedAt'))
                 row.update({x:t[x] for x in ('requester','supplier','request','status','next','samples','urgent')})

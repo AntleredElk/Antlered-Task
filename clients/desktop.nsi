@@ -3,7 +3,8 @@ RequestExecutionLevel user
 Name "Antlered Task"
 Icon "cut.ico"
 OutFile "${DEST}"
-SetCompressor zlib
+SetCompressor /SOLID lzma
+SetCompressorDictSize 16
 !ifdef PORTABLE
 SilentInstall silent
 Section
@@ -27,7 +28,7 @@ Section
   CreateShortcut "$DESKTOP\Antlered Task.lnk" "$INSTDIR\Antlered Task.exe" "" "$INSTDIR\Uninstall.exe" 0
   CreateShortcut "$SMPROGRAMS\Antlered Task.lnk" "$INSTDIR\Antlered Task.exe" "" "$INSTDIR\Uninstall.exe" 0
   WriteRegStr HKCU "${KEY}" "DisplayName" "Antlered Task"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0 Beta 9"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.0 Beta 10"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Uninstall.exe"
   Exec '"$INSTDIR\Antlered Task.exe"'

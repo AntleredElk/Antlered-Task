@@ -19,7 +19,7 @@ ENTRY
 cat > "$work/.PKGINFO" <<INFO
 pkgname = antlered-task
 pkgbase = antlered-task
-pkgver = 1.0.0beta9-1
+pkgver = 1.0.0beta10-1
 pkgdesc = Antlered Task offline desktop client
 builddate = $(date +%s)
 packager = Antlered Task
@@ -44,4 +44,4 @@ depend = libxcb
 depend = nspr
 depend = libsecret
 INFO
-tar --owner=root --group=root --zstd -cf "$out/antlered-task-1.0.0beta9-1-x86_64.pkg.tar.zst" -C "$work" .PKGINFO opt usr
+tar --owner=root --group=root --zstd -cf "$out/antlered-task-1.0.0beta10-1-x86_64.pkg.tar.zst" -C "$work" .PKGINFO opt usr

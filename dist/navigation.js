@@ -71,7 +71,7 @@ window.workflow=(()=>{
   }
   d.showModal()
   if(point&&innerWidth>600){
-   d.style.margin='0';d.style.inset='auto'
+   d.style.margin='0';d.style.inset='auto';d.style.height='max-content'
    d.style.left=Math.max(8,Math.min(point.x,innerWidth-d.offsetWidth-10))+'px'
    d.style.top=Math.max(8,Math.min(point.y,innerHeight-d.offsetHeight-10))+'px'
   }
